@@ -12,6 +12,7 @@ Bladr er Martins egen PDF-læser og markeringsværktøj. Al brugerflade og tekst
 - `tools/build.py` – bygger `docs/` (GitHub Pages, installérbar app) og `dist/artifact.html` (Claude-artifact).
 - `tools/make_icons.py` – tegner app-ikonerne i `docs/icons/`.
 - `docs/vendor/` – PDF.js 3.11.174, pdf-lib 1.17.1 og SheetJS (xlsx) 0.18.5 (lokale kopier, så appen virker offline). Skal matche versionerne på cdnjs i `src/app.html`.
+- `docs/vendor/tesseract/` – tekstgenkendelse: Tesseract.js 7.0.0, tesseract.js-core 7.0.0 (kun LSTM-varianterne) og sprogdata dan+eng (`lang/best` = tessdata best_int, `lang/fast` = tessdata_fast som reserve ved hukommelsesmangel). Hentes først ved brug, også i artifact-udgaven, som publiceres med de samme filer fra `dist/vendor/tesseract/` (`build.py` kopierer dem). Skiftes filerne, så skift `OCR_CACHE` i `src/sw.js`.
 
 ## Arbejdsgang
 
@@ -39,6 +40,7 @@ Hold ændringer inden for disse principper:
 - **CSP i den installerede udgave:** `tools/build.py` sætter en Content-Security-Policy i `PWA_HEAD`, som kun tillader egen adresse (`'self'`), `blob:` til workers og udskriftsrammen og `data:`/`blob:` til billeder. Kræver en ny funktion mere, så udvid politikken så snævert som muligt, og test med konsollen åben for CSP-fejl.
 - **Ingen eksterne kald i den installerede udgave:** biblioteker og skrifttyper ligger i `docs/vendor/` (skrifter i `docs/vendor/fonts/`, OFL-licens), og service workeren cacher kun egne filer. `build.py` stopper, hvis `docs/index.html` henter fra en ekstern adresse.
 - **SRI på CDN i artifact-udgaven:** `build.py` sætter `integrity` (sha384, beregnet ud fra de lokale kopier i `docs/vendor/`) og `crossorigin` på cdnjs-scripts. Skiftes en biblioteksversion, skal den lokale kopi skiftes med, så hashen passer. PDF.js-arbejderen via `workerSrc` kan ikke få integrity.
+- **Tekstgenkendelse uden udvidet CSP:** Tesseract-workeren startes fra sin egen fil (`workerBlobURL: false`), så den ikke arver sidens CSP, og `'wasm-unsafe-eval'` er ikke nødvendig. Alle filer ligger lokalt; intet sendes ud.
 - **Tekst til Excel:** celler, der kopieres som tekst til Excel, går gennem `safeCell` (`'` foran tekst, der starter med `=`, `+`, `-`, `@` eller tabulator). Excel-filer (xlsx) skriver tekst som tekst og er sikre.
 
 ## Overbliksdokument

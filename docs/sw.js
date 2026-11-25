@@ -1,6 +1,9 @@
 /* Bladr service worker: gør appen tilgængelig offline og giver besked om nye versioner. */
-const VERSION = '2026.11.25-0651';
+const VERSION = '2026.11.25-0952';
 const CACHE = 'bladr-' + VERSION;
+/* Tekstgenkendelsen (ca. 9 MB) hentes først, når den bruges, og gemmes i sin egen cache, så den overlever versionsskift.
+   Skift navnet, hvis filerne i vendor/tesseract/ udskiftes. */
+const OCR_CACHE = 'bladr-ocr-tesseract7';
 const ASSETS = [
   './', 'index.html', 'pwa.js', 'manifest.webmanifest',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/pdf-lib.min.js', 'vendor/xlsx.full.min.js',
@@ -20,7 +23,7 @@ self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') self.ski
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('bladr-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('bladr-') && k !== CACHE && k !== OCR_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -29,6 +32,11 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin === self.location.origin && url.pathname.includes('/vendor/tesseract/')) {
+    e.respondWith(caches.open(OCR_CACHE).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => hit ||
+      fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }))));
+    return;
+  }
   if (url.origin === self.location.origin) {
     e.respondWith(
       caches.open(CACHE)

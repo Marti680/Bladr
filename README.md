@@ -38,6 +38,7 @@ Når der kommer en ny version, viser Bladr en besked øverst: *"Der er en ny ver
 ## Funktioner
 
 - Læs, søg, zoom, rotér, miniaturer og liste over seneste filer
+- Tekstgenkendelse: billeder, skærmbilleder og scannede PDF'er bliver til PDF med søgbar tekst (dansk og engelsk, kører lokalt)
 - Streg, pil, ramme, cirkel, sky, tekstfelt, tekst med pil
 - Målestok (1:N eller kalibrering), mål, polylinje med længde, areal og omkreds, huller i arealer, vinkler og rumfang (udgravning eller opbygning)
 - Lag, der kan slås til og fra og eksporteres samlet (som rigtige PDF-lag) eller hver for sig
@@ -57,4 +58,4 @@ Se [CLAUDE.md](CLAUDE.md). Kort fortalt: kilden ligger i `src/`, og `python3 too
 
 Skrifttyperne (IBM Plex Sans og Mono, Caveat, Dancing Script, Great Vibes) ligger lokalt i `docs/vendor/fonts/` under SIL Open Font License.
 
-Bladr bruger [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [pdf-lib](https://pdf-lib.js.org/) (MIT) og [SheetJS](https://sheetjs.com/) (Apache 2.0). Licenserne ligger i `docs/vendor/`.
+Bladr bruger [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [pdf-lib](https://pdf-lib.js.org/) (MIT) [SheetJS](https://sheetjs.com/) (Apache 2.0) og [Tesseract.js](https://tesseract.projectnaptha.com/) med sprogdata fra tessdata (Apache 2.0). Licenserne ligger i `docs/vendor/`.

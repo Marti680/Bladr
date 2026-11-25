@@ -13,6 +13,15 @@
    ]
   ],
   [
+   "Tekstgenkendelse (OCR)",
+   [
+    "Billeder og skærmbilleder (Åbn, træk ind eller Ctrl+V) laves til PDF med søgbar tekst",
+    "Scannede PDF'er findes automatisk og kan gøres søgbare; teksten kan søges i og kopieres, også i Adobe og Bluebeam",
+    "Dansk og engelsk, nøjagtig model; kører på din egen computer i baggrunden med statuslinje og Afbryd",
+    "Skæve billeder og scanninger rettes op, før teksten læses; virker uden internet efter første brug"
+   ]
+  ],
+  [
    "Markering",
    [
     "Streg og pil (pilespids i den ene eller begge ender, Shift låser til 45°)",
@@ -128,7 +137,7 @@
    "Billedkopi med søgbar tekst",
    "Låst billedkopi med usynlig tekst bagved, så man stadig kan søge og kopiere.",
    "31.10.2026",
-   "Foreslået, ikke valgt"
+   "Kan nu bygges med tekstgenkendelsen (OCR), når du vil"
   ],
   [
    "Eksport/import af markeringer og værktøjskasse",
@@ -171,12 +180,6 @@
    "Find lignende på pixelniveau, når tegningen ikke er vektor.",
    "11.11.2026",
    "Fravalgt som første trin"
-  ],
-  [
-   "Tekstgenkendelse (OCR)",
-   "Søg og udtræk tekst fra scannede PDF'er.",
-   "11.11.2026",
-   "Nævnt som begrænsning"
   ],
   [
    "Bedre baggrundsfjernelse på symboler",

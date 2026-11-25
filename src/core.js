@@ -490,6 +490,35 @@ async function buildPdf(PDFLib, bytes, opts){
   } finally { measureFn = prevMeasure; }
 }
 
+/* ---------- Usynligt tekstlag fra tekstgenkendelse (OCR) ----------
+   pages: [{page, lines:[{size, rot, words:[{t, x, y, x1, y1}]}]}] i visningsrum ((x,y) og (x1,y1) = start og slut på grundlinjen).
+   Teksten skrives usynligt (Tr 3) oven på siden, så den kan søges og kopieres, men siden ser ud som før. */
+async function addOcrText(PDFLib, bytes, pages, transforms){
+  const L = PDFLib, {PDFDocument, StandardFonts, PDFOperator, PDFNumber} = L;
+  const pdf = await PDFDocument.load(bytes, {updateMetadata:false});
+  const font = await pdf.embedFont(StandardFonts.Helvetica), charset = new Set(font.getCharacterSet());
+  const clean = s => Array.from(String(s).normalize('NFC')).map(ch => charset.has(ch.codePointAt(0)) ? ch : '?').join('');
+  for(const pg of pages){
+    if(!pg.lines || !pg.lines.length) continue;
+    const page = pdf.getPage(pg.page), node = page.node; node.normalize();
+    const fk = node.newFontDictionary('BladrOCR', font.ref);
+    const ops = [L.pushGraphicsState(), L.concatTransformationMatrix(...invert(transforms[pg.page])), L.beginText(), PDFOperator.of('Tr', [PDFNumber.of(3)])];
+    pg.lines.forEach(line => {
+      const c = Math.cos(line.rot||0), sn = Math.sin(line.rot||0), size = Math.max(1, line.size);
+      ops.push(L.setFontAndSize(fk, size));
+      line.words.forEach((w, i) => {
+        const nx = line.words[i+1], str = clean(nx ? w.t + ' ' : w.t);
+        const target = Math.max(1, nx ? Math.hypot(nx.x - w.x, nx.y - w.y) : Math.hypot(w.x1 - w.x, (w.y1 != null ? w.y1 : w.y) - w.y));
+        const nat = font.widthOfTextAtSize(str, size) || 1, tz = Math.max(5, Math.min(1000, target / nat * 100));
+        ops.push(PDFOperator.of('Tz', [PDFNumber.of(+tz.toFixed(2))]), L.setTextMatrix(c, sn, sn, -c, w.x, w.y), L.showText(font.encodeText(str)));
+      });
+    });
+    ops.push(L.endText(), L.popGraphicsState());
+    page.pushOperators(...ops);
+  }
+  return await pdf.save();
+}
+
 /* ---------- PDF-kommentarer ind i Bladr ----------
    Læser kommentarer (Bluebeam, Adobe m.fl.) og laver dem om til Bladr-markeringer i visningsrum.
    transforms[i] er sidens visnings-transform (PDF-rum -> visningsrum ved zoom 1).
@@ -596,6 +625,6 @@ async function rasterizePdf(pdfjsLib, PDFLib, bytes, o){
   return out.save();
 }
 
-return {readAnnots, polyAngles, setPolySide, setPolyAngle, inPoly, areaNet, volumeM3, angleGeom, fmtNum, cloudPoly, polyLen, polyArea, fmtArea, stampBox, markerOps, rasterizePdf, dimLabels, setMeasure, fmtLen, prims, primsToSvg, textBox, bbox, buildPdf, PT_MM, FILLS, rectOps, circleOps, opsToD};
+return {addOcrText, readAnnots, polyAngles, setPolySide, setPolyAngle, inPoly, areaNet, volumeM3, angleGeom, fmtNum, cloudPoly, polyLen, polyArea, fmtArea, stampBox, markerOps, rasterizePdf, dimLabels, setMeasure, fmtLen, prims, primsToSvg, textBox, bbox, buildPdf, PT_MM, FILLS, rectOps, circleOps, opsToD};
 })();
 if(typeof module !== 'undefined') module.exports = BladrCore;

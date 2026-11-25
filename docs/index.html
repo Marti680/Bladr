@@ -310,9 +310,17 @@ table.calc td:first-child{min-width:90px}
 table.calc .num{height:26px;width:62px;padding:0 5px;font-size:12px}
 table.calc .ct{width:44px}
 .calctotal{font-weight:600;font-size:13px;padding:6px 2px 0}
-.annbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 32px));z-index:6;background:var(--panel);border:1px solid var(--accent);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.14);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13px}
+.bars{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 32px));z-index:6;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.bars>*{pointer-events:auto}
+.annbar{background:var(--panel);border:1px solid var(--accent);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.14);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13px}
 .annbar #annMsg{flex:1 1 240px;min-width:0}
 .annbtns{display:flex;gap:6px;margin-left:auto}
+.ocrprog{position:absolute;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(340px,calc(100% - 32px));z-index:7;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.14);padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:12.5px}
+.ocrtxt{display:flex;flex-direction:column;min-width:0}
+.ocrtxt span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ocrbar{grid-column:1/-1;grid-row:2;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.ocrbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+@media(prefers-reduced-motion:reduce){.ocrbar i{transition:none}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;z-index:60;max-width:calc(100% - 32px)}
 
 @media (max-width:1700px){ .ib .lbl{display:none} }
@@ -330,8 +338,8 @@ table.calc .ct{width:44px}
   <header class="bar">
     <button class="ib" id="btnSide" aria-pressed="false" title="Vis/skjul sidepanel" aria-label="Sidepanel"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
     <span class="brand" title="Bladr"><svg class="brandmark" aria-hidden="true" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f5f8b"/><path d="M13 51C12 30 26 13 51 13C52 37 36 51 13 51Z" fill="#ffffff"/><path d="M16 48L45 19" stroke="#f08c00" stroke-width="3.2" stroke-linecap="round"/><path d="M24 40l-3.2-3.2M31 33l-3.2-3.2M38 26l-3.2-3.2M27.4 36.6l-2-2M34.4 29.6l-2-2" stroke="#f08c00" stroke-width="2" stroke-linecap="round"/></svg><span class="brandname">Bladr</span></span>
-    <button class="primary" id="btnOpen"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Åbn PDF</button>
-    <input type="file" id="fileIn" accept="application/pdf,.pdf" multiple hidden>
+    <button class="primary" id="btnOpen" title="Åbn PDF eller billede (billeder laves til PDF med søgbar tekst)"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Åbn PDF</button>
+    <input type="file" id="fileIn" accept="application/pdf,.pdf,image/*" multiple hidden>
     <div class="docname" id="docName">Intet dokument</div>
     <div class="group pagebox">
       <button class="ib" id="btnPrev" title="Forrige side (←)" aria-label="Forrige side"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -543,11 +551,15 @@ table.calc .ct{width:44px}
       <button class="primary" id="lExport" style="width:100%;justify-content:center">Eksportér til Excel</button>
       <div class="note">Klik på en markering for at gå til den. Status og kommentar sættes under Værktøj, når markeringen er valgt.</div>
     </div>
-    <div class="pane" id="paneFind" hidden><div class="status" id="findStatus">Skriv i søgefeltet for at søge.</div><div class="results" id="results"></div></div>
+    <div class="pane" id="paneFind" hidden><div class="status" id="findStatus">Skriv i søgefeltet for at søge.</div><div class="status" id="findOcr" hidden>Nogle sider er scannet, så teksten på dem kan ikke findes endnu. <button type="button" class="linkbtn" id="findOcrGo">Gør dem søgbare</button></div><div class="results" id="results"></div></div>
   </aside>
 
   <main class="main" id="main"><div class="viewer" id="viewer" tabindex="-1"></div>
-    <div class="annbar" id="annBar" hidden role="status"><span id="annMsg"></span><span class="annbtns"><button type="button" class="ghost" id="annNo">Ikke nu</button><button type="button" class="primary" id="annGo">Gør redigerbare</button></span></div></main>
+    <div class="bars">
+      <div class="annbar" id="annBar" hidden role="status"><span id="annMsg"></span><span class="annbtns"><button type="button" class="ghost" id="annNo">Ikke nu</button><button type="button" class="primary" id="annGo">Gør redigerbare</button></span></div>
+      <div class="annbar" id="ocrBar" hidden role="status"><span id="ocrMsg"></span><span class="annbtns"><button type="button" class="ghost" id="ocrNo">Ikke nu</button><button type="button" class="primary" id="ocrGo">Gør søgbar</button></span></div>
+    </div>
+    <div class="ocrprog" id="ocrProg" hidden role="status" aria-live="polite"><div class="ocrtxt"><b id="ocrTitle">Læser tekst …</b><span id="ocrInfo"></span></div><div class="ocrbar"><i id="ocrFill"></i></div><button type="button" class="ghost" id="ocrStop">Afbryd</button></div></main>
 </div>
 
 <div class="modal" id="pwBox" hidden>
@@ -637,6 +649,13 @@ table.calc .ct{width:44px}
     <div class="row end"><button type="button" class="ghost" id="sigCancel">Annullér</button><button type="button" class="primary" id="sigUse">Placér underskrift</button></div>
   </div>
 </div>
+<div class="modal" id="imgBox" hidden>
+  <div class="card" role="dialog" aria-labelledby="imgTitle">
+    <h2 id="imgTitle">Hvad vil du med billedet?</h2>
+    <p>Bladr kan lave billedet om til en PDF, hvor du kan søge i og kopiere teksten. Eller du kan gemme det som symbol i værktøjskassen.</p>
+    <div class="row end" style="flex-wrap:wrap"><button type="button" class="ghost" id="imgCancel">Annullér</button><button type="button" class="ghost" id="imgSym">Brug som symbol</button><button type="button" class="primary" id="imgPdf">Lav PDF med søgbar tekst</button></div>
+  </div>
+</div>
 <div class="modal" id="symBox" hidden>
   <div class="card" role="dialog" aria-labelledby="symTitle">
     <h2 id="symTitle">Nyt symbol</h2>
@@ -694,7 +713,7 @@ table.calc .ct{width:44px}
       <div class="helpcode"><code id="helpCmd">powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Downloads\windows-filikon.ps1"</code><button type="button" class="ghost" id="helpCopy">Kopiér</button></div>
       <p>Står ikonerne stadig blanke bagefter, så genstart computeren. Kør scriptet igen, hvis ikonerne bliver blanke efter en opdatering af Chrome. Det kan køres flere gange.</p>
     </fieldset>
-    <p class="pnote">Bladr version 2026.11.25-0651</p>
+    <p class="pnote">Bladr version 2026.11.25-0952</p>
     <div class="row end"><button type="button" class="ghost" id="setCancel">Annullér</button><button class="primary" type="submit">Gem</button></div>
   </form>
 </div>
@@ -1197,6 +1216,35 @@ async function buildPdf(PDFLib, bytes, opts){
   } finally { measureFn = prevMeasure; }
 }
 
+/* ---------- Usynligt tekstlag fra tekstgenkendelse (OCR) ----------
+   pages: [{page, lines:[{size, rot, words:[{t, x, y, x1, y1}]}]}] i visningsrum ((x,y) og (x1,y1) = start og slut på grundlinjen).
+   Teksten skrives usynligt (Tr 3) oven på siden, så den kan søges og kopieres, men siden ser ud som før. */
+async function addOcrText(PDFLib, bytes, pages, transforms){
+  const L = PDFLib, {PDFDocument, StandardFonts, PDFOperator, PDFNumber} = L;
+  const pdf = await PDFDocument.load(bytes, {updateMetadata:false});
+  const font = await pdf.embedFont(StandardFonts.Helvetica), charset = new Set(font.getCharacterSet());
+  const clean = s => Array.from(String(s).normalize('NFC')).map(ch => charset.has(ch.codePointAt(0)) ? ch : '?').join('');
+  for(const pg of pages){
+    if(!pg.lines || !pg.lines.length) continue;
+    const page = pdf.getPage(pg.page), node = page.node; node.normalize();
+    const fk = node.newFontDictionary('BladrOCR', font.ref);
+    const ops = [L.pushGraphicsState(), L.concatTransformationMatrix(...invert(transforms[pg.page])), L.beginText(), PDFOperator.of('Tr', [PDFNumber.of(3)])];
+    pg.lines.forEach(line => {
+      const c = Math.cos(line.rot||0), sn = Math.sin(line.rot||0), size = Math.max(1, line.size);
+      ops.push(L.setFontAndSize(fk, size));
+      line.words.forEach((w, i) => {
+        const nx = line.words[i+1], str = clean(nx ? w.t + ' ' : w.t);
+        const target = Math.max(1, nx ? Math.hypot(nx.x - w.x, nx.y - w.y) : Math.hypot(w.x1 - w.x, (w.y1 != null ? w.y1 : w.y) - w.y));
+        const nat = font.widthOfTextAtSize(str, size) || 1, tz = Math.max(5, Math.min(1000, target / nat * 100));
+        ops.push(PDFOperator.of('Tz', [PDFNumber.of(+tz.toFixed(2))]), L.setTextMatrix(c, sn, sn, -c, w.x, w.y), L.showText(font.encodeText(str)));
+      });
+    });
+    ops.push(L.endText(), L.popGraphicsState());
+    page.pushOperators(...ops);
+  }
+  return await pdf.save();
+}
+
 /* ---------- PDF-kommentarer ind i Bladr ----------
    Læser kommentarer (Bluebeam, Adobe m.fl.) og laver dem om til Bladr-markeringer i visningsrum.
    transforms[i] er sidens visnings-transform (PDF-rum -> visningsrum ved zoom 1).
@@ -1303,7 +1351,7 @@ async function rasterizePdf(pdfjsLib, PDFLib, bytes, o){
   return out.save();
 }
 
-return {readAnnots, polyAngles, setPolySide, setPolyAngle, inPoly, areaNet, volumeM3, angleGeom, fmtNum, cloudPoly, polyLen, polyArea, fmtArea, stampBox, markerOps, rasterizePdf, dimLabels, setMeasure, fmtLen, prims, primsToSvg, textBox, bbox, buildPdf, PT_MM, FILLS, rectOps, circleOps, opsToD};
+return {addOcrText, readAnnots, polyAngles, setPolySide, setPolyAngle, inPoly, areaNet, volumeM3, angleGeom, fmtNum, cloudPoly, polyLen, polyArea, fmtArea, stampBox, markerOps, rasterizePdf, dimLabels, setMeasure, fmtLen, prims, primsToSvg, textBox, bbox, buildPdf, PT_MM, FILLS, rectOps, circleOps, opsToD};
 })();
 
 
@@ -1379,7 +1427,10 @@ async function renderFiles(){
 /* ---------- åbning ---------- */
 async function openFiles(fileList){
   const pdfs=[...fileList].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name));
-  if(!pdfs.length){toast('Det er ikke en PDF-fil.');return}
+  const imgs=[...fileList].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|gif|webp|bmp|tiff?)$/i.test(f.name));
+  if(!pdfs.length&&imgs.length){imagesToPdf(imgs);return}
+  if(!pdfs.length){toast('Det er ikke en PDF-fil eller et billede.');return}
+  if(imgs.length)toast('Billederne er ikke åbnet. Åbn dem for sig for at lave dem til PDF.',4000);
   for(const f of pdfs) await saveFile({key:f.name+'|'+f.size+'|'+f.lastModified,name:f.name,size:f.size,opened:Date.now(),blob:f});
   const f=pdfs[0];
   openBuffer(await f.arrayBuffer(),f.name,f.name+'|'+f.size+'|'+f.lastModified);
@@ -1418,6 +1469,7 @@ async function openBuffer(buf,name,key,seed){
   renderFiles();
   if(query)runSearch();
   checkComments(my);
+  scanCheck(my);
 }
 
 function askPassword(cb,wrong){
@@ -2656,9 +2708,11 @@ $('symOk').onclick=()=>{
   toast('"'+name+'" er gemt. Klik på tegningen for at sætte det ind.',4000);
 };
 document.addEventListener('paste',e=>{
-  if(!doc||typing(e)||!$('sigBox').hidden)return;
+  if(typing(e)||!$('sigBox').hidden)return;
   const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>i.type.startsWith('image/'));
-  if(!it)return; e.preventDefault(); openSymbol(it.getAsFile());
+  if(!it)return; e.preventDefault(); const f=it.getAsFile(); if(!f)return;
+  const nm='Skærmbillede '+new Date().toLocaleString('da-DK',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(/[.:]/g,'-').replace(/,?\s+/g,' ')+'.png';
+  askImage([new File([f],nm,{type:f.type||'image/png',lastModified:Date.now()})]);
 });
 
 /* ---------- markeringsliste ---------- */
@@ -3034,6 +3088,155 @@ $('annGo').onclick=async()=>{
   $('annGo').disabled=false;
 };
 
+/* ---------- tekstgenkendelse (OCR) ----------
+   Tesseract kører i en baggrunds-worker fra vendor/tesseract/ (ingen eksterne kald). Model 'best' (LSTM best_int)
+   bruges som standard; løber den tør for hukommelse, prøves 'fast'. Resultatet lægges som usynlig tekst i PDF'en. */
+const OCR={w:null,model:null,busy:false,stop:false,idleT:null,need:[],log:null,fellBack:false,quiet:new Set(),done:{}};
+const ocrBase=()=>new URL('vendor/tesseract/',location.href).href;
+function loadTess(){return new Promise((res,rej)=>{if(window.Tesseract)return res();const sc=document.createElement('script');sc.src=ocrBase()+'tesseract.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('Tekstgenkendelsen kunne ikke hentes'));document.head.appendChild(sc)})}
+async function ocrWorker(model){
+  clearTimeout(OCR.idleT);
+  if(OCR.w&&OCR.model===model)return OCR.w;
+  if(OCR.w){try{await OCR.w.terminate()}catch{}OCR.w=null}
+  await loadTess(); const b=ocrBase();
+  const mk=blob=>Tesseract.createWorker(['dan','eng'],1,{workerPath:b+'worker.min.js',corePath:b+'core',langPath:b+'lang/'+model,cachePath:'bladr-ocr-'+model,workerBlobURL:blob,gzip:true,logger:m=>OCR.log&&OCR.log(m)});
+  let w; try{w=await mk(false)}catch(e){w=await mk(true)}
+  await w.setParameters({preserve_interword_spaces:'1',user_defined_dpi:'300'});
+  OCR.w=w; OCR.model=model; return w;
+}
+function ocrIdle(){clearTimeout(OCR.idleT);OCR.idleT=setTimeout(async()=>{if(OCR.w&&!OCR.busy){try{await OCR.w.terminate()}catch{}OCR.w=null;OCR.model=null}},120000)}
+async function ocrCanvas(c){
+  let model=OCR.model||'best';
+  for(;;){
+    try{const w=await ocrWorker(model);return (await w.recognize(c,{},{blocks:true,text:false})).data}
+    catch(e){ if(model!=='best')throw e; model='fast'; OCR.fellBack=true; try{OCR.w&&await OCR.w.terminate()}catch{} OCR.w=null; }
+  }
+}
+/* Linjer og ord fra Tesseract (pixel) til visningsrum (pt); k = pixel pr. pt.
+   sk = {r, cw, ch, w, h}: billedet blev drejet r radianer (med uret) før genkendelsen; punkterne drejes tilbage. */
+function ocrLines(data,k,sk){
+  const out=[], ok=w=>w.text&&w.text.trim()&&(/[\p{L}\p{N}]/u.test(w.text)?w.confidence>=35:w.confidence>=75);
+  const back=(x,y)=>{if(!sk)return [x/k,y/k];const c=Math.cos(-sk.r),s=Math.sin(-sk.r),dx=x-sk.cw/2,dy=y-sk.ch/2;return [(sk.w/2+dx*c-dy*s)/k,(sk.h/2+dx*s+dy*c)/k]};
+  (data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>{
+    const ws=(l.words||[]).filter(ok); if(!ws.length)return;
+    const bl=l.baseline, hasBl=bl&&bl.x1-bl.x0>4; let r=hasBl?Math.atan2(bl.y1-bl.y0,bl.x1-bl.x0):0; if(Math.abs(r)>0.35)r=0;
+    const hs=ws.map(w=>w.bbox.y1-w.bbox.y0).sort((a,b)=>a-b), size=Math.max(2,hs[hs.length>>1]/k*1.15);
+    const by=(x,w)=>hasBl?bl.y0+(x-bl.x0)*Math.tan(r):w.bbox.y1-(w.bbox.y1-w.bbox.y0)*0.2;
+    out.push({size,rot:r-(sk?sk.r:0),words:ws.map(w=>{const a=back(w.bbox.x0,by(w.bbox.x0,w)),e=back(w.bbox.x1,by(w.bbox.x1,w));return {t:w.text.trim(),x:a[0],y:a[1],x1:e[0],y1:e[1]}})});
+  })));
+  return out;
+}
+/* Skævhed: den drejning (grader med uret), der gør skriften mest vandret (projektionsprofil på mørke pixels) */
+function skewAngle(c){
+  const sc=Math.min(1,600/Math.max(c.width,c.height)), w=Math.max(1,Math.round(c.width*sc)), h=Math.max(1,Math.round(c.height*sc));
+  const t=document.createElement('canvas'); t.width=w; t.height=h; const x=t.getContext('2d',{willReadFrequently:true}); x.drawImage(c,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data; let sum=0; for(let i=0;i<d.length;i+=4)sum+=d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11; const thr=Math.min(150,sum/(w*h)*0.7);
+  const P=[]; for(let y=0;y<h;y++)for(let i=0;i<w;i++){const j=(y*w+i)*4;if(d[j]*0.3+d[j+1]*0.59+d[j+2]*0.11<thr)P.push(i-w/2,y-h/2)}
+  if(P.length<40||P.length>w*h*0.5)return 0;
+  const step=Math.max(1,Math.floor(P.length/2/30000))*2;
+  const score=deg=>{const r=deg*Math.PI/180,s=Math.sin(r),co=Math.cos(r),bins=new Map();for(let k=0;k<P.length;k+=step){const b=Math.round(P[k]*s+P[k+1]*co);bins.set(b,(bins.get(b)||0)+1)}let v=0;bins.forEach(n=>v+=n*n);return v};
+  let best=0,bs=score(0); for(let a=-20;a<=20;a+=0.5){const v=score(a);if(v>bs*1.0001){bs=v;best=a}}
+  for(let a=best-0.5;a<=best+0.5;a+=0.1){const v=score(a);if(v>bs){bs=v;best=a}}
+  return Math.abs(best)>=0.8?best:0;
+}
+function ocrShow(title,info,frac){$('ocrProg').hidden=false;$('ocrTitle').textContent=title;$('ocrInfo').textContent=info||'';$('ocrFill').style.width=Math.round(Math.max(0,Math.min(1,frac||0))*100)+'%'}
+$('ocrStop').onclick=()=>{OCR.stop=true;$('ocrTitle').textContent='Afbryder …'};
+/* Erstat Bladrs kopi af PDF'en med en ny udgave (samme nøgle, så markeringer bevares) og vis den igen samme sted */
+async function replaceDocBytes(bytes,name,key){
+  clearTimeout(saveT); await tx('annots','readwrite',st=>st.put({key,data:JSON.parse(JSON.stringify(S))}));
+  const blob=new Blob([bytes],{type:'application/pdf'}), rec=await tx('files','readonly',st=>st.get(key));
+  if(rec){rec.blob=blob;rec.size=blob.size;await tx('files','readwrite',st=>st.put(rec))}
+  store.set('bladr:page:'+key,String(cur)); finishEdit(); cancelPoly();
+  await openBuffer(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),name,key);
+}
+/* jobs: [{pi, get: async()=>({canvas,k})}] */
+async function runOcr(jobs,label){
+  if(OCR.busy){toast('Tekstgenkendelsen er allerede i gang.');return}
+  if(encrypted){toast('PDF\'en er beskyttet med adgangskode, så Bladr kan ikke lægge tekst i den.',4500);return}
+  if(!jobs.length)return;
+  OCR.busy=true; OCR.stop=false; OCR.fellBack=false; $('ocrBar').hidden=true; $('findOcr').hidden=true;
+  const my=gen, key=docKey, name=docName, res=[], n=jobs.length; let i=0, t0=Date.now();
+  const info=()=>(n>1?`Side ${jobs[i].pi+1} · ${i+1} af ${n}`:'')+(OCR.fellBack?' · hurtig model':'');
+  OCR.log=m=>{if(m.status==='recognizing text')ocrShow(label||'Læser tekst …',info(),(i+m.progress)/n);else if(/load|initializ/.test(m.status))ocrShow('Gør tekstgenkendelsen klar …',m.status.includes('language')?'Henter dansk og engelsk (kun første gang)':'',i/n)};
+  ocrShow('Gør tekstgenkendelsen klar …','',0);
+  try{
+    for(i=0;i<n;i++){
+      if(OCR.stop||my!==gen)break;
+      ocrShow(label||'Læser tekst …',info(),i/n);
+      const {canvas,k}=await jobs[i].get(); if(my!==gen)break;
+      const ang=skewAngle(canvas); let src=canvas, sk=null;
+      if(ang){src=rotCanvas(canvas,ang);sk={r:ang*Math.PI/180,cw:src.width,ch:src.height,w:canvas.width,h:canvas.height}}
+      const data=await ocrCanvas(src); canvas.width=canvas.height=0; src.width=src.height=0;
+      const lines=ocrLines(data,k,sk); if(lines.length)res.push({page:jobs[i].pi,lines});
+    }
+    if(my!==gen){toast('Tekstgenkendelsen blev stoppet, fordi et andet dokument blev åbnet.');return}
+    const words=res.reduce((a,p)=>a+p.lines.reduce((b,l)=>b+l.words.length,0),0);
+    if(!res.length){toast(OCR.stop?'Afbrudt.':'Der blev ikke fundet nogen tekst.',3500);return}
+    ocrShow('Lægger teksten ind i PDF\'en …','',1);
+    const bytes=await C.addOcrText(PDFLib,origBytes.slice(0),res,sizes.map(sz=>sz.t));
+    if(my!==gen)return;
+    OCR.quiet.add(key); const dn=OCR.done[key]||(OCR.done[key]=new Set()); jobs.slice(0,i).forEach(j=>dn.add(j.pi));
+    await replaceDocBytes(bytes,name,key);
+    const secs=Math.round((Date.now()-t0)/1000);
+    toast((OCR.stop?'Afbrudt. ':'')+(res.length===1&&n===1?'Teksten er læst':res.length+' '+(res.length===1?'side er':'sider er')+' gjort søgbare')+` (${words} ord, ${secs} s). Du kan nu søge og kopiere tekst.`+(OCR.fellBack?' Den hurtige model blev brugt, fordi der ikke var hukommelse nok.':''),6000);
+  }catch(e){console.error(e);toast('Tekstgenkendelsen fejlede: '+(e&&e.message||e),6000)}
+  finally{OCR.busy=false;OCR.log=null;$('ocrProg').hidden=true;ocrIdle();if(my!==gen&&doc)scanCheck(gen)}
+}
+/* Scannede sider: under 5 tegn tekst og mindst ét billede (sider, Bladr allerede har læst, springes over) */
+async function scanCheck(my){
+  $('ocrBar').hidden=true; OCR.need=[]; if(!doc||encrypted)return;
+  const O=pdfjsLib.OPS, IMG=[O.paintImageXObject,O.paintJpegXObject,O.paintInlineImageXObject,O.paintImageXObjectRepeat].filter(x=>x!=null), need=[];
+  try{for(let i=1;i<=doc.numPages;i++){
+    const pg=await doc.getPage(i), tc=await pg.getTextContent(); if(my!==gen)return;
+    if((OCR.done[docKey]&&OCR.done[docKey].has(i-1))||tc.items.reduce((a,t)=>a+t.str.trim().length,0)>=5)continue;
+    const ol=await pg.getOperatorList(); if(my!==gen)return;
+    if(ol.fnArray.some(f=>IMG.includes(f)))need.push(i-1);
+  }}catch{return}
+  OCR.need=need; if(!need.length||OCR.busy||OCR.quiet.has(docKey))return;
+  $('ocrMsg').textContent=(need.length===doc.numPages?(doc.numPages===1?'Siden':'PDF\'en')+' er scannet':need.length+' af '+doc.numPages+' sider er scannet')+' og kan ikke søges i. Skal Bladr læse teksten, så du kan søge og kopiere?';
+  $('ocrBar').hidden=false;
+}
+function scanJobs(list){return list.map(pi=>({pi,get:async()=>{
+  const page=await doc.getPage(pi+1), v1=page.getViewport({scale:1}), sc=Math.min(300/72,Math.sqrt(24e6/(v1.width*v1.height))), vp=page.getViewport({scale:sc});
+  const c=document.createElement('canvas'); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height); const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height);
+  await page.render({canvasContext:x,viewport:vp}).promise; return {canvas:c,k:sc};
+}}))}
+const ocrScanned=()=>runOcr(scanJobs(OCR.need),'Gør scannede sider søgbare …');
+$('ocrGo').onclick=ocrScanned; $('findOcrGo').onclick=ocrScanned; $('ocrNo').onclick=()=>{$('ocrBar').hidden=true;OCR.quiet.add(docKey)};
+
+/* Billeder til PDF: en side pr. billede (højst A4-størrelse på den lange led for store billeder), derefter tekstgenkendelse */
+let pendingImgs=null;
+function askImage(files){ if(!doc){imagesToPdf(files);return} pendingImgs=files; $('imgSym').hidden=files.length!==1; $('imgBox').hidden=false; }
+$('imgCancel').onclick=()=>{$('imgBox').hidden=true;pendingImgs=null};
+$('imgSym').onclick=()=>{$('imgBox').hidden=true;const f=pendingImgs&&pendingImgs[0];pendingImgs=null;if(f)openSymbol(f)};
+$('imgPdf').onclick=()=>{$('imgBox').hidden=true;const f=pendingImgs;pendingImgs=null;if(f)imagesToPdf(f)};
+async function imagesToPdf(files){
+  if(OCR.busy){toast('Vent, til den igangværende tekstgenkendelse er færdig.');return}
+  files=[...files].sort((a,b)=>a.name.localeCompare(b.name,'da',{numeric:true}));
+  ocrShow('Laver PDF …',files.length>1?files.length+' billeder':files[0].name,0);
+  const pdf=await PDFLib.PDFDocument.create(), canv=[];
+  for(const f of files){
+    let bmp=null; try{bmp=await createImageBitmap(f,{imageOrientation:'from-image'})}catch{}
+    if(!bmp){toast(f.name+' kunne ikke læses som billede.',4000);continue}
+    const k0=Math.min(1,6000/Math.max(bmp.width,bmp.height)), W=Math.max(1,Math.round(bmp.width*k0)), H=Math.max(1,Math.round(bmp.height*k0));
+    const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.drawImage(bmp,0,0,W,H); bmp.close&&bmp.close();
+    const jpg=/jpe?g/i.test(f.type)||/\.jpe?g$/i.test(f.name), blob=await new Promise(r=>c.toBlob(r,jpg?'image/jpeg':'image/png',0.92)), by=new Uint8Array(await blob.arrayBuffer());
+    const img=jpg?await pdf.embedJpg(by):await pdf.embedPng(by), dpi=Math.max(96,Math.max(W,H)/11.69), pw=W*72/dpi, ph=H*72/dpi;
+    pdf.addPage([pw,ph]).drawImage(img,{x:0,y:0,width:pw,height:ph}); canv.push({c,k:W/pw});
+  }
+  if(!canv.length){$('ocrProg').hidden=true;return}
+  const name=(files.length===1?files[0].name.replace(/\.[^.]+$/,''):'Billeder '+today().replace(/\./g,'-'))+'.pdf';
+  pdf.setTitle(name.replace(/\.pdf$/,'')); pdf.setProducer('Bladr');
+  const bytes=await pdf.save(), key=name+'|'+bytes.length+'|'+Date.now();
+  await saveFile({key,name,size:bytes.length,opened:Date.now(),blob:new Blob([bytes],{type:'application/pdf'})});
+  $('ocrProg').hidden=true;
+  await openBuffer(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),name,key);
+  /* små billeder (skærmbilleder) forstørres, så små skrifttyper læses bedre */
+  runOcr(canv.map((o,pi)=>({pi,get:async()=>{const u=Math.max(o.c.width,o.c.height)<2200?Math.min(3,2600/Math.max(o.c.width,o.c.height)):1;
+    if(u<=1.01)return {canvas:o.c,k:o.k}; const c=document.createElement('canvas'); c.width=Math.round(o.c.width*u); c.height=Math.round(o.c.height*u);
+    const x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(o.c,0,0,c.width,c.height); o.c.width=o.c.height=0; return {canvas:c,k:o.k*u}}})),'Læser teksten i billedet …');
+}
+
 /* ---------- miniaturer ---------- */
 const tio=new IntersectionObserver(ents=>{for(const e of ents){if(e.isIntersecting&&!e.target.dataset.done){e.target.dataset.done=1;renderThumb(+e.target.dataset.n,e.target)}}},{root:$('panePages'),rootMargin:'300px'});
 function buildThumbs(){
@@ -3115,6 +3318,7 @@ async function runSearch(){
     b.onclick=()=>{goTo(i+1);closeSideSm()};res.appendChild(b);
   });
   st.textContent=total?`${total} fund på ${res.children.length} ${res.children.length===1?'side':'sider'}`:'Ingen fund for “'+q+'”.';
+  $('findOcr').hidden=!(OCR.need&&OCR.need.length&&!OCR.busy);
 }
 $('q').addEventListener('input',()=>{query=$('q').value;clearTimeout(searchT);searchT=setTimeout(runSearch,220)});
 $('q').addEventListener('keydown',async e=>{
@@ -3153,6 +3357,7 @@ document.addEventListener('keydown',e=>{
   if(!$('scaleBox').hidden||!$('expBox').hidden||!$('setBox').hidden||!$('sigBox').hidden){if(e.key==='Escape'){$('scaleBox').hidden=true;$('expBox').hidden=true;$('setBox').hidden=true;$('sigBox').hidden=true;calib=null}return}
   if(!$('cmpBox').hidden){if(e.key==='Escape')$('cmpBox').hidden=true;return}
   if(!$('symBox').hidden){if(e.key==='Escape')$('symCancel').click();return}
+  if(!$('imgBox').hidden){if(e.key==='Escape')$('imgCancel').click();return}
   if(e.key==='Escape'&&typing(e)&&e.target.closest('#paneTool')){e.target.blur();goHome();return}
   if(typing(e))return;
   if(countPick&&e.key==='Escape'){e.preventDefault();countPick=false;renderCount();return}
@@ -3191,7 +3396,7 @@ let dragN=0;
 addEventListener('dragenter',e=>{if([...e.dataTransfer.types].includes('Files')){dragN++;$('drop').hidden=false}});
 addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;$('drop').hidden=true}});
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').hidden=true;const fs=[...e.dataTransfer.files];if(!fs.length)return;const img=fs.find(f=>f.type.startsWith('image/'));if(img&&!fs.some(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name))){openSymbol(img);return}openFiles(e.dataTransfer.files)});
+addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').hidden=true;const fs=[...e.dataTransfer.files];if(!fs.length)return;const imgs=fs.filter(f=>f.type.startsWith('image/'));if(imgs.length&&!fs.some(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name))){askImage(imgs);return}openFiles(e.dataTransfer.files)});
 
 /* ---------- eksempel ---------- */
 function sampleState(){

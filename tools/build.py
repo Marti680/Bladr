@@ -33,6 +33,12 @@ FONTS = [('IBM Plex Sans', 400, 'ibm-plex-sans-latin-400-normal'), ('IBM Plex Sa
 FONT_CSS = ''.join(f"@font-face{{font-family:'{fam}';font-style:normal;font-weight:{w};font-display:swap;src:url(vendor/fonts/{f}.woff2) format('woff2')}}\n" for fam, w, f in FONTS)
 GOOGLE_FONTS = re.compile(r'<link rel="(?:preconnect|stylesheet)" href="https://fonts\.(?:googleapis|gstatic)\.com[^"]*"[^>]*>\n?')
 
+# Tekstgenkendelse (Tesseract.js 7, Apache 2.0) ligger i docs/vendor/tesseract og hentes først ved brug.
+# Artifact-udgaven publiceres med de samme filer under vendor/tesseract/ (se dist/vendor), da en artifact kun må hente fra egne filer.
+OCR_FILES = ['tesseract/tesseract.min.js', 'tesseract/worker.min.js'] + \
+    [f'tesseract/core/tesseract-core-{v}lstm.wasm.js' for v in ('', 'simd-', 'relaxedsimd-')] + \
+    [f'tesseract/lang/{m}/{l}.traineddata.gz' for m in ('best', 'fast') for l in ('dan', 'eng')]
+
 # Integritetstjek (SRI) på cdnjs-scripts i artifact-udgaven. Hashene beregnes ud fra de lokale kopier i docs/vendor,
 # som er de samme filer som på cdnjs (begge kommer fra npm-pakkerne). Ændres en version, skal den lokale kopi skiftes med.
 CDN_FILES = [(CDN_PDFJS, 'pdf.min.js'), (CDN_PDFJS, 'pdf.worker.min.js'), (CDN_PDFLIB, 'pdf-lib.min.js'), (CDN_XLSX, 'xlsx.full.min.js')]
@@ -127,6 +133,10 @@ def build_artifact(app):
     # Bemærk: PDF.js-arbejderen startes også via GlobalWorkerOptions.workerSrc (new Worker(url)). Den vej kan ikke få
     # integrity-tjek; det dækker kun script-tagget ovenfor. Arbejderen hentes fra samme faste cdnjs-adresse med version.
     write(os.path.join(DIST, 'artifact.html'), app)
+    for f in OCR_FILES:
+        dst = os.path.join(DIST, 'vendor', f)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(DOCS, 'vendor', f), dst)
 
 
 def build_pwa(app, version):
@@ -144,7 +154,7 @@ def build_pwa(app, version):
     write(os.path.join(DOCS, 'sw.js'), read(os.path.join(SRC, 'sw.js')).replace('__VERSION__', version))
     write(os.path.join(DOCS, 'manifest.webmanifest'), json.dumps(MANIFEST, ensure_ascii=False, indent=2) + '\n')
     write(os.path.join(DOCS, '.nojekyll'), '')
-    for f in ['pdf.min.js', 'pdf.worker.min.js', 'pdf-lib.min.js', 'xlsx.full.min.js'] + [f'fonts/{x[2]}.woff2' for x in FONTS]:
+    for f in ['pdf.min.js', 'pdf.worker.min.js', 'pdf-lib.min.js', 'xlsx.full.min.js'] + [f'fonts/{x[2]}.woff2' for x in FONTS] + OCR_FILES:
         if not os.path.exists(os.path.join(DOCS, 'vendor', f)):
             raise SystemExit(f'Mangler docs/vendor/{f}')
     ext = set(re.findall(r'<(?:script|link|img|iframe)[^>]*(?:src|href)="(https?://[^"]+)"', head + body))
