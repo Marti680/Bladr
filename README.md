@@ -38,6 +38,7 @@ Når der kommer en ny version, viser Bladr en besked øverst: *"Der er en ny ver
 ## Funktioner
 
 - Læs, søg, zoom, rotér, miniaturer og liste over seneste filer
+- Flere PDF'er åbne i faner; træk en fane ud for at åbne den i sit eget vindue
 - Tekstgenkendelse: billeder, skærmbilleder og scannede PDF'er bliver til PDF med søgbar tekst (dansk og engelsk, kører lokalt)
 - Streg, pil, ramme, cirkel, sky, tekstfelt, tekst med pil
 - Målestok (1:N eller kalibrering), mål, polylinje med længde, areal og omkreds, huller i arealer, vinkler og rumfang (udgravning eller opbygning)

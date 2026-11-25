@@ -52,7 +52,7 @@ img{max-width:100%}
 html,body{height:100%}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);overflow:hidden}
-.app{--sw:312px;height:100%;display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:var(--sw) minmax(0,1fr);grid-template-areas:"bar bar" "tools tools" "side main"}
+.app{--sw:312px;height:100%;display:grid;grid-template-rows:auto auto auto 1fr;grid-template-columns:var(--sw) minmax(0,1fr);grid-template-areas:"bar bar" "tools tools" "tabs tabs" "side main"}
 .app.noside{--sw:0px}
 .app.peek .side{position:fixed;z-index:25;top:var(--toph,96px);bottom:0;left:0;width:312px;border-right:1px solid var(--line);box-shadow:8px 0 30px rgba(0,0,0,.16);padding-left:env(safe-area-inset-left,0px)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -63,6 +63,21 @@ button{cursor:pointer}
   padding-block:7px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
 .bar{grid-area:bar}
 .tools{grid-area:tools;gap:6px;padding-block:5px}
+.tabs{grid-area:tabs;display:flex;align-items:flex-end;gap:2px;padding:4px 8px 0;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin;min-width:0}
+.tabs[hidden]{display:none}
+.dtab{flex:0 1 220px;min-width:110px;display:flex;align-items:center;gap:2px;height:32px;padding:0 4px 0 10px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;color:var(--muted);font-size:12.5px;cursor:pointer;user-select:none;position:relative;top:1px}
+.dtab:hover{background:var(--hover,rgba(127,127,127,.08));color:var(--fg)}
+.dtab[aria-selected="true"]{background:var(--desk);border-color:var(--line);color:var(--fg);font-weight:600}
+.dtab .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dtab button{flex:none;width:24px;height:24px;border:0;background:none;color:inherit;border-radius:5px;display:grid;place-items:center;cursor:pointer;opacity:.65;padding:0}
+.dtab button:hover{opacity:1;background:var(--line)}
+.dtab button svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.dtab .tpop{display:none}.dtab[aria-selected="true"] .tpop{display:grid}
+.dtab.dragover{box-shadow:inset 2px 0 0 var(--accent)}
+.tabadd{flex:none;align-self:center;width:30px;height:28px;border:0;background:none;border-radius:6px;color:var(--muted);cursor:pointer;font-size:18px;line-height:1}
+.tabadd:hover{background:var(--line);color:var(--fg)}
+.emptydoc{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:24px}
+.emptydoc div{display:flex;flex-direction:column;gap:12px;align-items:center;max-width:360px}
 .group{display:flex;align-items:center;gap:2px}
 .tools .group[role="toolbar"]{flex-wrap:wrap;min-width:0}
 .sep{width:1px;height:22px;background:var(--line);margin:0 3px}
@@ -325,7 +340,7 @@ table.calc .ct{width:44px}
 
 @media (max-width:1700px){ .ib .lbl{display:none} }
 @media (max-width:820px){
-  .app,.app.noside,.app.noprops{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "tools" "main"}
+  .app,.app.noside,.app.noprops{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "tools" "tabs" "main"}
   .side{position:fixed;z-index:30;top:0;bottom:0;left:0;width:min(300px,86vw);box-shadow:0 0 40px rgba(0,0,0,.3);padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-left,0px)}
   .noside .side{display:none}
   .hide-sm{display:none}
@@ -360,6 +375,7 @@ table.calc .ct{width:44px}
     <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Søg ( / )" aria-label="Søg i dokumentet"></label>
   </header>
 
+  <div class="tabs" id="tabsBar" role="tablist" aria-label="Åbne dokumenter" hidden></div>
   <div class="tools" id="tools">
     <div class="group" role="toolbar" aria-label="Værktøjer">
       <button class="ib tool" data-tool="select" title="Vælg og flyt (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6 17 2.5-7L20 10.5z"/></svg><span class="lbl">Vælg</span></button>
@@ -713,7 +729,7 @@ table.calc .ct{width:44px}
       <div class="helpcode"><code id="helpCmd">powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Downloads\windows-filikon.ps1"</code><button type="button" class="ghost" id="helpCopy">Kopiér</button></div>
       <p>Står ikonerne stadig blanke bagefter, så genstart computeren. Kør scriptet igen, hvis ikonerne bliver blanke efter en opdatering af Chrome. Det kan køres flere gange.</p>
     </fieldset>
-    <p class="pnote">Bladr version 2026.11.25-1022</p>
+    <p class="pnote">Bladr version 2026.11.25-1040</p>
     <div class="row end"><button type="button" class="ghost" id="setCancel">Annullér</button><button class="primary" type="submit">Gem</button></div>
   </form>
 </div>
@@ -1407,7 +1423,7 @@ let idb=null;
 function openDB(){return new Promise(res=>{try{const r=indexedDB.open('bladr',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('files'))d.createObjectStore('files',{keyPath:'key'});if(!d.objectStoreNames.contains('annots'))d.createObjectStore('annots',{keyPath:'key'})};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}})}
 function tx(st,mode,fn){return new Promise(res=>{if(!idb)return res(null);try{const t=idb.transaction(st,mode);const r=fn(t.objectStore(st));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>res(null)}catch{res(null)}})}
 async function listFiles(){const all=await tx('files','readonly',s=>s.getAll());return (all||[]).sort((a,b)=>b.opened-a.opened)}
-async function saveFile(rec){await tx('files','readwrite',s=>s.put(rec));const all=await listFiles();for(const x of all.slice(12))await tx('files','readwrite',s=>s.delete(x.key))}
+async function saveFile(rec){await tx('files','readwrite',s=>s.put(rec));const all=await listFiles();for(const x of all.slice(12))if(!tabs.some(t=>t.key===x.key))await tx('files','readwrite',s=>s.delete(x.key))}
 async function touchFile(key){const r=await tx('files','readonly',s=>s.get(key));if(r){r.opened=Date.now();await tx('files','readwrite',s=>s.put(r))}}
 let saveT;
 function persist(){clearTimeout(saveT);const key=docKey,data=JSON.parse(JSON.stringify(S));saveT=setTimeout(()=>tx('annots','readwrite',s=>s.put({key,data})),400)}
@@ -1433,8 +1449,9 @@ async function openFiles(fileList){
   if(imgs.length)toast('Billederne er ikke åbnet. Åbn dem for sig for at lave dem til PDF.',4000);
   for(const f of pdfs) await saveFile({key:f.name+'|'+f.size+'|'+f.lastModified,name:f.name,size:f.size,opened:Date.now(),blob:f});
   const f=pdfs[0];
-  openBuffer(await f.arrayBuffer(),f.name,f.name+'|'+f.size+'|'+f.lastModified);
-  if(pdfs.length>1)toast(pdfs.length+' filer tilføjet til listen');
+  pdfs.slice(1).forEach(g=>addTab(g.name+'|'+g.size+'|'+g.lastModified,g.name));
+  await openBuffer(await f.arrayBuffer(),f.name,f.name+'|'+f.size+'|'+f.lastModified);
+  if(pdfs.length>1)toast(pdfs.length+' filer er åbnet i hver sin fane.');
   renderFiles();
 }
 
@@ -1451,7 +1468,7 @@ async function openBuffer(buf,name,key,seed){
   if(my!==gen)return;
   $('pwBox').hidden=true;
   docKey=key; docName=name; rot=0;
-  $('docName').textContent=name; $('docName').title=name;
+  $('docName').textContent=name; $('docName').title=name; tabOpened(key,name);
   document.title=name+' · Bladr';
   const all=await Promise.all(Array.from({length:doc.numPages},(_,i)=>doc.getPage(i+1)));
   if(my!==gen)return;
@@ -1461,7 +1478,7 @@ async function openBuffer(buf,name,key,seed){
   S = saved&&saved.data ? Object.assign(freshState(),saved.data) : (seed||freshState());
   if(!S.layers.length) S.layers=freshState().layers;
   if(!S.layers.some(l=>l.id===S.active)) S.active=S.layers[0].id;
-  undoStack=[];redoStack=[];updUndo();
+  undoStack=[];redoStack=[];{const t=tabs.find(x=>x.key===key);if(t&&t.undo){undoStack=t.undo;redoStack=t.redo||[];t.undo=t.redo=null}}updUndo();
   $('pageCount').textContent='/ '+doc.numPages;
   buildPages(); buildThumbs(); renderLayers(); updProps(); updScaleBtn();
   const savedPage=parseInt(store.get('bladr:page:'+key)||'1',10);
@@ -3440,15 +3457,107 @@ function sampleState(){
 }
 
 window.bladrOpenFiles=openFiles;
+/* ---------- faner: flere åbne PDF'er ----------
+   Kun ét dokument er indlæst ad gangen; at skifte fane gemmer markeringerne og åbner den anden fil fra Bladrs lager.
+   Side, zoom og fortryd-historik huskes pr. fane. Fanelisten huskes pr. vindue (sessionStorage). */
+let tabs=[];
+const sstore={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
+const canPop=!!window.bladrPrint; /* nye vinduer kun i den installerede udgave; artifact-rammen tillader dem ikke */
+const SAMPLE_NAME='Eksempel – Velkommen til Bladr.pdf';
+function sampleBytes(){const bin=atob(SAMPLE);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer}
+function saveTabs(){sstore.set('bladr:tabs',JSON.stringify({tabs:tabs.map(t=>({key:t.key,name:t.name})),active:docKey}))}
+function addTab(key,name,after){
+  if(tabs.some(t=>t.key===key))return; const i=after?tabs.findIndex(t=>t.key===after):-1, t={key,name};
+  if(i>=0)tabs.splice(i+1,0,t);else tabs.push(t); renderTabs(); saveTabs();
+}
+function tabOpened(key,name){
+  if(!tabs.some(t=>t.key===key))addTab(key,name,tabs.some(t=>t.key===prevKey)?prevKey:null); else tabs.find(t=>t.key===key).name=name;
+  prevKey=key; renderTabs(); saveTabs(); try{bc&&bc.postMessage({t:'opened',key,name})}catch{}
+}
+let prevKey=null;
+const ICO_X='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', ICO_POP='<svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M10 3h11v11M21 3l-9 9"/></svg>';
+function renderTabs(){
+  const bar=$('tabsBar'); bar.hidden=!tabs.length; bar.innerHTML='';
+  tabs.forEach(t=>{
+    const el=document.createElement('div'); el.className='dtab'; el.setAttribute('role','tab'); el.setAttribute('aria-selected',t.key===docKey); el.draggable=true; el.title=t.name+(canPop?'\nTræk fanen ud af vinduet for at åbne den i et nyt vindue':'');
+    el.innerHTML=`<span class="tname"></span>${canPop?`<button type="button" class="tpop" title="Åbn i nyt vindue" aria-label="Åbn i nyt vindue">${ICO_POP}</button>`:''}<button type="button" class="tclose" title="Luk" aria-label="Luk ${esc(t.name)}">${ICO_X}</button>`;
+    el.querySelector('.tname').textContent=t.name.replace(/\.pdf$/i,'');
+    el.onclick=e=>{if(e.target.closest('button'))return;switchTab(t.key)};
+    el.onauxclick=e=>{if(e.button===1){e.preventDefault();closeTab(t.key)}};
+    el.querySelector('.tclose').onclick=()=>closeTab(t.key);
+    if(canPop)el.querySelector('.tpop').onclick=()=>popOut(t.key);
+    el.addEventListener('dragstart',e=>{e.dataTransfer.setData('application/x-bladr-tab',t.key);e.dataTransfer.effectAllowed='move';dragTab=t.key});
+    el.addEventListener('dragover',e=>{if(dragTab&&dragTab!==t.key){e.preventDefault();el.classList.add('dragover')}});
+    el.addEventListener('dragleave',()=>el.classList.remove('dragover'));
+    el.addEventListener('drop',e=>{el.classList.remove('dragover');if(!dragTab||dragTab===t.key)return;e.preventDefault();e.stopPropagation();
+      const a=tabs.findIndex(x=>x.key===dragTab);const m=tabs.splice(a,1)[0];tabs.splice(tabs.findIndex(x=>x.key===t.key),0,m);dragTab=null;renderTabs();saveTabs()});
+    el.addEventListener('dragend',e=>{const k=dragTab;dragTab=null;if(!k||!canPop||e.dataTransfer.dropEffect!=='none')return;
+      const out=e.screenX<window.screenX||e.screenX>window.screenX+window.outerWidth||e.screenY<window.screenY||e.screenY>window.screenY+window.outerHeight;
+      if(out)popOut(k)});
+    bar.appendChild(el);
+  });
+  const add=document.createElement('button'); add.type='button'; add.className='tabadd'; add.title='Åbn PDF eller billede i ny fane'; add.setAttribute('aria-label','Åbn ny fil'); add.textContent='+'; add.onclick=()=>$('fileIn').click(); bar.appendChild(add);
+  const act=bar.querySelector('[aria-selected="true"]'); if(act)act.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+let dragTab=null;
+async function flushSave(){if(!docKey)return;clearTimeout(saveT);await tx('annots','readwrite',st=>st.put({key:docKey,data:JSON.parse(JSON.stringify(S))}))}
+function rememberTab(){const t=tabs.find(x=>x.key===docKey);if(t){t.undo=undoStack;t.redo=redoStack}if(docKey&&pages.length)store.set('bladr:page:'+docKey,String(cur))}
+async function loadKey(key){
+  if(key==='sample'){await openBuffer(sampleBytes(),SAMPLE_NAME,'sample',sampleState());return true}
+  const rec=await tx('files','readonly',st=>st.get(key)); if(!rec)return false;
+  await openBuffer(await rec.blob.arrayBuffer(),rec.name,key); touchFile(key); return true;
+}
+async function switchTab(key){
+  if(key===docKey)return;
+  if(OCR.busy){toast('Vent, til tekstgenkendelsen er færdig, eller tryk Afbryd først.');return}
+  finishEdit(); cancelPoly(); rememberTab(); await flushSave();
+  if(!await loadKey(key)){toast('Filen findes ikke længere i Bladr. Åbn den igen fra din computer.',4500);tabs=tabs.filter(t=>t.key!==key);renderTabs();saveTabs()}
+}
+async function closeTab(key){
+  const i=tabs.findIndex(t=>t.key===key); if(i<0)return;
+  if(key===docKey){
+    if(OCR.busy){toast('Vent, til tekstgenkendelsen er færdig, eller tryk Afbryd først.');return}
+    finishEdit(); cancelPoly(); await flushSave();
+    tabs.splice(i,1); const next=tabs[i]||tabs[i-1];
+    if(next){prevKey=null;if(!await loadKey(next.key)){tabs=tabs.filter(t=>t.key!==next.key);closeDoc()}}else closeDoc();
+  } else tabs.splice(i,1);
+  renderTabs(); saveTabs();
+}
+function closeDoc(){
+  gen++; finishEdit(); if(loadingTask){try{loadingTask.destroy()}catch{}} if(doc){try{doc.destroy()}catch{}}
+  doc=null;pages=[];sizes=[];pageTexts=null;textCache={};vecCache={};selId=null;docKey=null;docName='';prevKey=null;origBytes=null;
+  S=freshState(); undoStack=[];redoStack=[];updUndo();
+  viewer.innerHTML='<div class="emptydoc"><div><p>Ingen PDF er åben.</p><button type="button" class="primary" id="emptyOpen">Åbn PDF eller billede</button><p class="pnote">Eller vælg en af dine seneste filer under Filer.</p></div></div>';
+  $('emptyOpen').onclick=()=>$('fileIn').click();
+  $('thumbs').innerHTML=''; $('docName').textContent='Intet dokument'; $('docName').title=''; document.title='Bladr'; $('pageCount').textContent='/ 0'; $('pageIn').value='';
+  $('annBar').hidden=true; $('ocrBar').hidden=true; renderLayers(); updProps(); renderTabs(); saveTabs();
+}
+async function popOut(key){
+  if(!canPop)return;
+  if(key===docKey){finishEdit();cancelPoly();rememberTab();await flushSave()}
+  const w=window.open(location.pathname+'?open='+encodeURIComponent(key),'_blank','popup=yes,width=1280,height=860');
+  if(!w){toast('Det nye vindue blev blokeret.');return}
+  closeTab(key);
+}
+/* Advarsel, hvis samme fil er åben i et andet Bladr-vindue */
+let bc=null; try{bc=new BroadcastChannel('bladr')}catch{}
+if(bc)bc.onmessage=e=>{const m=e.data||{};if(m.t==='opened'&&m.key===docKey&&m.key!=='sample')toast('«'+(m.name||'Filen')+'» er også åben i et andet Bladr-vindue. Ret kun ét sted ad gangen, ellers kan ændringer gå tabt.',6000)};
+
 /* ---------- start ---------- */
 (async()=>{
   if(!small()&&store.get('bladr:side')!=='0'){app.classList.remove('noside');$('btnSide').setAttribute('aria-pressed','true')}
   showTab(TABS.includes(store.get('bladr:tab'))?store.get('bladr:tab'):'Files');
   setTool('select'); updUndo();
   idb=await openDB(); await renderFiles();
-  const all=await listFiles();
+  const all=await listFiles(), qs=new URLSearchParams(location.search), want=qs.get('open');
+  if(want){history.replaceState(null,'',location.pathname); if(await loadKey(want))return}
+  let saved=null; try{saved=JSON.parse(sstore.get('bladr:tabs')||'null')}catch{}
+  if(saved&&saved.tabs&&saved.tabs.length){
+    tabs=saved.tabs.filter(t=>t.key==='sample'||all.some(f=>f.key===t.key)); renderTabs();
+    const act=tabs.find(t=>t.key===saved.active)||tabs[0]; if(act&&await loadKey(act.key))return;
+  }
   if(all.length){const f=all[0];openBuffer(await f.blob.arrayBuffer(),f.name,f.key)}
-  else{const bin=atob(SAMPLE);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);openBuffer(u.buffer,'Eksempel – Velkommen til Bladr.pdf','sample',sampleState())}
+  else openBuffer(sampleBytes(),SAMPLE_NAME,'sample',sampleState());
 })();
 })();
 </script>
