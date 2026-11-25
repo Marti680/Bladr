@@ -12,7 +12,7 @@ Bladr er Martins egen PDF-læser og markeringsværktøj. Al brugerflade og tekst
 - `tools/build.py` – bygger `docs/` (GitHub Pages, installérbar app) og `dist/artifact.html` (Claude-artifact).
 - `tools/make_icons.py` – tegner app-ikonerne i `docs/icons/`.
 - `docs/vendor/` – PDF.js 3.11.174, pdf-lib 1.17.1 og SheetJS (xlsx) 0.18.5 (lokale kopier, så appen virker offline). Skal matche versionerne på cdnjs i `src/app.html`.
-- `docs/vendor/tesseract/` – tekstgenkendelse: Tesseract.js 7.0.0, tesseract.js-core 7.0.0 (kun LSTM-varianterne) og sprogdata dan+eng (`lang/best` = tessdata best_int, `lang/fast` = tessdata_fast som reserve ved hukommelsesmangel). Hentes først ved brug, også i artifact-udgaven, som publiceres med de samme filer fra `dist/vendor/tesseract/` (`build.py` kopierer dem). Skiftes filerne, så skift `OCR_CACHE` i `src/sw.js`.
+- `docs/vendor/tesseract/` – tekstgenkendelse: Tesseract.js 7.0.0, tesseract.js-core 7.0.0 (kun LSTM-varianterne) og sprogdata dan+eng (`lang/best` = tessdata best_int, `lang/fast` = tessdata_fast som reserve ved hukommelsesmangel). Hentes først ved brug, også i artifact-udgaven, som publiceres med filerne fra `dist/vendor/tesseract/` (`build.py` kopierer dem; artifacts må ikke servere .gz, så sprogdata ligger dér som .js med base64 og lægges i Tesseracts cache af `seedLangs`). Skiftes filerne, så skift `OCR_CACHE` i `src/sw.js`.
 
 ## Arbejdsgang
 

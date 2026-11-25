@@ -132,11 +132,23 @@ def build_artifact(app):
         app = app.replace(tag, f'<script src="{base}{f}" integrity="{sri(os.path.join(DOCS, "vendor", f))}" crossorigin="anonymous"></script>')
     # Bemærk: PDF.js-arbejderen startes også via GlobalWorkerOptions.workerSrc (new Worker(url)). Den vej kan ikke få
     # integrity-tjek; det dækker kun script-tagget ovenfor. Arbejderen hentes fra samme faste cdnjs-adresse med version.
-    write(os.path.join(DIST, 'artifact.html'), app)
+    if app.count('const OCR_LANG_JS=false;') != 1:
+        raise SystemExit('Fandt ikke OCR_LANG_JS i src/app.html')
+    write(os.path.join(DIST, 'artifact.html'), app.replace('const OCR_LANG_JS=false;', 'const OCR_LANG_JS=true;'))
+    write(os.path.join(DIST, 'index.html'), app.replace('const OCR_LANG_JS=false;', 'const OCR_LANG_JS=true;'))
+    # Artifacts må kun servere bestemte filtyper (ikke .gz): sprogdata pakkes som .js med base64 (se seedLangs i app.html)
+    shutil.rmtree(os.path.join(DIST, 'vendor'), ignore_errors=True)
     for f in OCR_FILES:
-        dst = os.path.join(DIST, 'vendor', f)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copyfile(os.path.join(DOCS, 'vendor', f), dst)
+        src = os.path.join(DOCS, 'vendor', f)
+        if f.endswith('.traineddata.gz'):
+            m, lang = f.split('/')[-2], f.split('/')[-1].split('.')[0]
+            dst = os.path.join(DIST, 'vendor', f[:-3] + '.js')
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            write(dst, "self.__bladrLang=self.__bladrLang||{};self.__bladrLang['%s/%s']='%s';\n" % (m, lang, base64.b64encode(read(src, 'rb')).decode()))
+        else:
+            dst = os.path.join(DIST, 'vendor', f)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(src, dst)
 
 
 def build_pwa(app, version):

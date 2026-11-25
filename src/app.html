@@ -2434,12 +2434,29 @@ $('annGo').onclick=async()=>{
    bruges som standard; løber den tør for hukommelse, prøves 'fast'. Resultatet lægges som usynlig tekst i PDF'en. */
 const OCR={w:null,model:null,busy:false,stop:false,idleT:null,need:[],log:null,fellBack:false,quiet:new Set(),done:{}};
 const ocrBase=()=>new URL('vendor/tesseract/',location.href).href;
-function loadTess(){return new Promise((res,rej)=>{if(window.Tesseract)return res();const sc=document.createElement('script');sc.src=ocrBase()+'tesseract.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('Tekstgenkendelsen kunne ikke hentes'));document.head.appendChild(sc)})}
+function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=()=>{sc.remove();res()};sc.onerror=()=>rej(new Error('Tekstgenkendelsen kunne ikke hentes'));document.head.appendChild(sc)})}
+const loadTess=()=>window.Tesseract?Promise.resolve():loadScript(ocrBase()+'tesseract.min.js');
+/* Artifact-udgaven må ikke servere .gz-filer, så sprogdata ligger dér som .js (base64) og lægges i Tesseracts egen
+   cache (idb-keyval: databasen keyval-store) før start. build.py sætter OCR_LANG_JS til true i artifact-udgaven. */
+const OCR_LANG_JS=false;
+function kv(mode,fn){return new Promise((res,rej)=>{const r=indexedDB.open('keyval-store');r.onupgradeneeded=()=>r.result.createObjectStore('keyval');
+  r.onerror=()=>rej(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('keyval',mode),q=fn(t.objectStore('keyval'));t.oncomplete=()=>{db.close();res(q&&q.result)};t.onerror=()=>{db.close();rej(t.error)}}})}
+async function seedLangs(model){
+  if(!OCR_LANG_JS)return;
+  for(const l of ['dan','eng']){
+    const key='bladr-ocr-'+model+'/'+l+'.traineddata';
+    if(await kv('readonly',st=>st.get(key)))continue;
+    await loadScript(ocrBase()+'lang/'+model+'/'+l+'.traineddata.js');
+    const b64=(window.__bladrLang||{})[model+'/'+l]; if(!b64)throw new Error('Sprogdata mangler');
+    const bin=atob(b64), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    delete window.__bladrLang[model+'/'+l]; await kv('readwrite',st=>st.put(u8,key));
+  }
+}
 async function ocrWorker(model){
   clearTimeout(OCR.idleT);
   if(OCR.w&&OCR.model===model)return OCR.w;
   if(OCR.w){try{await OCR.w.terminate()}catch{}OCR.w=null}
-  await loadTess(); const b=ocrBase();
+  await loadTess(); await seedLangs(model); const b=ocrBase();
   const mk=blob=>Tesseract.createWorker(['dan','eng'],1,{workerPath:b+'worker.min.js',corePath:b+'core',langPath:b+'lang/'+model,cachePath:'bladr-ocr-'+model,workerBlobURL:blob,gzip:true,logger:m=>OCR.log&&OCR.log(m)});
   let w; try{w=await mk(false)}catch(e){w=await mk(true)}
   await w.setParameters({preserve_interword_spaces:'1',user_defined_dpi:'300'});
