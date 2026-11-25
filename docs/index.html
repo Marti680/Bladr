@@ -713,7 +713,7 @@ table.calc .ct{width:44px}
       <div class="helpcode"><code id="helpCmd">powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Downloads\windows-filikon.ps1"</code><button type="button" class="ghost" id="helpCopy">Kopiér</button></div>
       <p>Står ikonerne stadig blanke bagefter, så genstart computeren. Kør scriptet igen, hvis ikonerne bliver blanke efter en opdatering af Chrome. Det kan køres flere gange.</p>
     </fieldset>
-    <p class="pnote">Bladr version 2026.11.25-0957</p>
+    <p class="pnote">Bladr version 2026.11.25-1022</p>
     <div class="row end"><button type="button" class="ghost" id="setCancel">Annullér</button><button class="primary" type="submit">Gem</button></div>
   </form>
 </div>
@@ -2209,14 +2209,26 @@ async function typedToSig(){
   x.font='110px '+F; x.fillStyle=sigColor; x.fillText(name,40,135);
   const r=cropCanvas(c); return r&&Object.assign(r,{color:sigColor});
 }
+/* Billede af underskrift: fjern papiret og gør blækket kraftigt og ensfarvet.
+   Papirets og blækkets lyshed måles i selve billedet, så også tynde, lyse kuglepen- og blyantsstreger bliver tydelige
+   (ellers blev de næsten gennemsigtige og forsvandt i den gemte PDF). */
+function inkFromPhoto(id){
+  const d=id.data, n=d.length/4, Ls=new Float32Array(n), hist=new Uint32Array(256); let opaque=0;
+  for(let i=0;i<n;i++){const j=i*4; if(d[j+3]<128){Ls[i]=-1;continue} const L=0.299*d[j]+0.587*d[j+1]+0.114*d[j+2]; Ls[i]=L; hist[L|0]++; opaque++}
+  const pct=q=>{let t=0,lim=opaque*q;for(let v=0;v<256;v++){t+=hist[v];if(t>=lim)return v}return 255};
+  const paper=pct(0.6), ink=Math.min(pct(0.01),paper-40), top=paper-18, bot=Math.min(ink+12,top-8);
+  let r=0,g=0,b=0,k=0; for(let i=0;i<n;i++){if(Ls[i]>=0&&Ls[i]<=bot){const j=i*4;r+=d[j];g+=d[j+1];b+=d[j+2];k++}}
+  if(k){r/=k;g/=k;b/=k}else{r=g=b=30} const Li=0.299*r+0.587*g+0.114*b; if(Li>70){const f=70/Li;r*=f;g*=f;b*=f}
+  for(let i=0;i<n;i++){const j=i*4, L=Ls[i];
+    let a=L<0||L>=top?0:L<=bot?1:Math.pow((top-L)/(top-bot),0.6); if(a<0.12)a=0;
+    d[j]=r;d[j+1]=g;d[j+2]=b;d[j+3]=Math.round(a*255)}
+}
 $('sigFile').onchange=e=>{
   const f=e.target.files[0]; e.target.value=''; if(!f)return;
   const url=URL.createObjectURL(f), img=new Image();
   img.onload=()=>{
     const sc=Math.min(1,1400/img.width), W=Math.round(img.width*sc), H=Math.round(img.height*sc), c=document.createElement('canvas'); c.width=W;c.height=H;
-    const x=c.getContext('2d'); x.drawImage(img,0,0,W,H); const id=x.getImageData(0,0,W,H), d=id.data, hi=200, lo=110;
-    for(let i=0;i<d.length;i+=4){const L=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; d[i+3]=L>=hi?0:L<=lo?d[i+3]:Math.round(d[i+3]*(hi-L)/(hi-lo))}
-    x.putImageData(id,0,0); URL.revokeObjectURL(url);
+    const x=c.getContext('2d'); x.drawImage(img,0,0,W,H); const id=x.getImageData(0,0,W,H); inkFromPhoto(id); x.putImageData(id,0,0); URL.revokeObjectURL(url);
     sigBase=c; sigTurn=0; $('sigRot').value=0; buildSigImg();
   };
   img.onerror=()=>{URL.revokeObjectURL(url);toast('Billedet kunne ikke åbnes.')};
