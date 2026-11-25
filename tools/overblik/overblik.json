@@ -1,5 +1,5 @@
 {
- "opdateret": "12.11.2026",
+ "opdateret": "25.11.2026",
  "funktioner": [
   [
    "Læsning og navigation",
@@ -77,7 +77,10 @@
    "Underskrift og sammenligning",
    [
     "Underskrift: tegn, skriv dit navn i håndskrift eller brug et billede; op til 6 gemte; dato under",
-    "Sammenlign revisioner: overlejring i farver og automatiske skyer om ændringer i laget \"Ændringer\""
+    "Sammenlign revisioner: overlejring i farver og automatiske skyer om ændringer i laget \"Ændringer\"",
+    "Ret en skæv underskrift fra billede op: automatisk eller med skyder, og drej 90°",
+    "Standardstørrelse for underskrifter (bredde × højde i mm), som underskriften tilpasses ved placering",
+    "Størrelse i mm og drejning kan rettes på den enkelte underskrift og det enkelte symbol"
    ]
   ],
   [

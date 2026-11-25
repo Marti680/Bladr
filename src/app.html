@@ -427,6 +427,11 @@ table.calc .ct{width:44px}
     <section class="psec" id="secStyle">
       <h3>Udseende</h3>
       <div class="prow" id="rColor"><span class="plabel">Farve</span><div class="swatches" id="pColor"></div></div>
+      <div id="rSig" hidden style="display:flex;flex-direction:column;gap:8px">
+        <div class="prow"><span class="plabel">Størrelse (mm)</span><span style="display:inline-flex;align-items:center;gap:6px"><input class="num" id="pSigW" inputmode="decimal" style="width:64px" aria-label="Bredde i mm"> × <input class="num" id="pSigH" inputmode="decimal" style="width:64px" aria-label="Højde i mm"></span></div>
+        <div class="prow"><label class="plabel" for="pSigRot">Drejning (°)</label><span style="display:inline-flex;align-items:center;gap:6px"><input class="num" id="pSigRot" inputmode="decimal" style="width:64px"><button type="button" class="ghost" id="pSigRotL" title="Drej 90° mod uret">↺</button><button type="button" class="ghost" id="pSigRotR" title="Drej 90° med uret">↻</button></span></div>
+        <button type="button" class="linkbtn" id="pSigStd" style="align-self:flex-start">Brug denne størrelse som standard for underskrifter</button>
+      </div>
       <div class="prow" id="rWidth"><label class="plabel" for="pWidth">Stregtykkelse</label>
         <select class="sel" id="pWidth"><option value="0.5">0,5 pt</option><option value="1">1 pt</option><option value="1.5">1,5 pt</option><option value="2">2 pt</option><option value="3">3 pt</option><option value="5">5 pt</option></select></div>
       <div class="prow" id="rDash"><label class="plabel" for="pDash">Stregtype</label>
@@ -588,7 +593,14 @@ table.calc .ct{width:44px}
       <p>Tag et billede eller en scanning af din underskrift på hvidt papir. Den hvide baggrund fjernes automatisk.</p>
       <label class="ghost" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer;align-self:flex-start">Vælg billede …<input type="file" id="sigFile" accept="image/*" hidden></label>
       <div class="imgprev" id="sigImgPrev"><span class="hint">Intet billede valgt</span></div>
+      <div id="sigRotRow" hidden style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;align-items:center;gap:8px"><label class="plabel" for="sigRot" style="flex:none">Ret skævhed</label><input type="range" id="sigRot" min="-30" max="30" step="0.5" value="0" style="flex:1;min-width:0"><span id="sigRotV" style="font-family:var(--mono);font-size:12px;min-width:44px;text-align:right">0°</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="ghost" id="sigAuto">Ret op automatisk</button><button type="button" class="ghost" id="sigRotL" title="Drej 90° mod uret">↺ 90°</button><button type="button" class="ghost" id="sigRotR" title="Drej 90° med uret">↻ 90°</button></div>
+      </div>
     </div>
+    <div class="row" style="flex-wrap:wrap;gap:6px 8px"><span class="plabel">Størrelse ved placering</span>
+      <span style="display:inline-flex;align-items:center;gap:6px"><input class="num" id="sigStdW" inputmode="decimal" style="width:62px" aria-label="Største bredde i mm"> × <input class="num" id="sigStdH" inputmode="decimal" style="width:62px" aria-label="Største højde i mm"> mm</span>
+      <span class="pnote" style="flex-basis:100%;margin:0">Underskriften gøres så stor som muligt inden for bredde og højde. Du kan altid trække den større eller mindre bagefter.</span></div>
     <div class="row"><span class="plabel">Farve</span><button type="button" class="sigcol" data-c="#1a2b6d" style="background:#1a2b6d" aria-pressed="true" aria-label="Blå"></button><button type="button" class="sigcol" data-c="#111111" style="background:#111111" aria-pressed="false" aria-label="Sort"></button><span class="plabel">(tegn og skriv)</span></div>
     <label class="check"><input type="checkbox" id="sigSave" checked> Gem til næste gang (kun i denne browser)</label>
     <label class="check"><input type="checkbox" id="sigDate"> Indsæt dagens dato under underskriften</label>
@@ -678,6 +690,7 @@ const mctx = document.createElement('canvas').getContext('2d');
 C.setMeasure((s, size) => { mctx.font = size + 'px Helvetica, Arial, sans-serif'; return mctx.measureText(s).width; });
 
 let doc=null, docKey='', docName='', origBytes=null, encrypted=false, pages=[], sizes=[], base=null, scale=1, fit='width', rot=0, cur=1;
+const MM=72/25.4;
 let pageTexts=null, query='', loadingTask=null, gen=0, textCache={}, extractSel=null, extractGrid=null, countPick=false, vecCache={};
 let S = freshState();            // markeringer for det åbne dokument
 let tool='select', selId=null, editingId=null, drag=null, undoStack=[], redoStack=[];
@@ -1111,6 +1124,8 @@ function updProps(){
     setVal('pWidth',String(src.width||1));
     const noStroke=['sign','count','stamp','symbol'].includes(k);
     show('rColor',k!=='count'&&k!=='symbol'&&(k!=='sign'||!src.src)); show('rWidth',!noStroke);
+    const img=!!t.a&&(k==='sign'||k==='symbol'); show('rSig',img); show('pSigStd',img&&k==='sign');
+    if(img){setVal('pSigW',fmtNum(t.a.w/MM,1));setVal('pSigH',fmtNum(t.a.h/MM,1));setVal('pSigRot',fmtNum(-(+t.a.rot||0)||0,1))}
     show('rDash',k!=='measure'&&k!=='angle'&&!noStroke); setVal('pDash',src.dash||'solid');
     [...$('pDash').options].forEach(o=>{o.hidden=((o.value==='cloud'||o.value==='none')&&(isLine||k==='poly'))});
     show('rFill',['rect','circle','text','callout','area'].includes(k)); setVal('pFill',src.fill||'none');
@@ -1470,7 +1485,7 @@ function renderSaved(){
     d.querySelector('.x').onclick=()=>{const l2=loadSaved();l2.splice(i,1);storeSaved(l2);renderSaved()};
     box.appendChild(d)});
 }
-function openSig(){ if(!doc)return; finishEdit(); renderSaved(); $('sigBox').hidden=false; setSigMode(sigMode); }
+function openSig(){ if(!doc)return; finishEdit(); renderSaved(); const d=sigStd(); $('sigStdW').value=fmtNum(d.w,1); $('sigStdH').value=fmtNum(d.h,1); $('sigBox').hidden=false; setSigMode(sigMode); }
 function setSigMode(m){ sigMode=m;
   ['draw','type','img'].forEach(k=>{$('sm_'+k).setAttribute('aria-pressed',k===m);$('sp_'+k).hidden=k!==m});
   if(m==='draw')requestAnimationFrame(sizePad); if(m==='type')updFonts(); }
@@ -1520,12 +1535,59 @@ $('sigFile').onchange=e=>{
     const x=c.getContext('2d'); x.drawImage(img,0,0,W,H); const id=x.getImageData(0,0,W,H), d=id.data, hi=200, lo=110;
     for(let i=0;i<d.length;i+=4){const L=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; d[i+3]=L>=hi?0:L<=lo?d[i+3]:Math.round(d[i+3]*(hi-L)/(hi-lo))}
     x.putImageData(id,0,0); URL.revokeObjectURL(url);
-    sigImg=cropCanvas(c);
-    $('sigImgPrev').innerHTML=sigImg?`<img src="${sigImg.src}" alt="Forhåndsvisning af underskrift">`:'<span class="hint">Der blev ikke fundet nogen underskrift på billedet. Prøv et billede med mørk skrift på lys baggrund.</span>';
+    sigBase=c; sigTurn=0; $('sigRot').value=0; buildSigImg();
   };
   img.onerror=()=>{URL.revokeObjectURL(url);toast('Billedet kunne ikke åbnes.')};
   img.src=url;
 };
+/* Billed-underskrift: drej (kvarte omgange + finjustering), beskær og vis */
+let sigBase=null, sigTurn=0;
+/* Skyderen og felterne regner positiv vinkel mod uret, som de øvrige vinkler i Bladr; internt drejes med uret */
+function sigAngle(){return sigTurn*90-(+$('sigRot').value||0)}
+function rotCanvas(c,deg){
+  const r=deg*Math.PI/180, co=Math.abs(Math.cos(r)), si=Math.abs(Math.sin(r)), W=Math.ceil(c.width*co+c.height*si), H=Math.ceil(c.width*si+c.height*co);
+  const o=document.createElement('canvas'); o.width=W; o.height=H; const x=o.getContext('2d'); x.translate(W/2,H/2); x.rotate(r); x.drawImage(c,-c.width/2,-c.height/2); return o;
+}
+function buildSigImg(){
+  if(!sigBase){$('sigRotRow').hidden=true;return}
+  const v=+$('sigRot').value||0; $('sigRotV').textContent=fmtNum(v,1)+'°';
+  sigImg=cropCanvas(sigAngle()?rotCanvas(sigBase,sigAngle()):sigBase);
+  $('sigRotRow').hidden=!sigImg;
+  $('sigImgPrev').innerHTML=sigImg?`<img src="${sigImg.src}" alt="Forhåndsvisning af underskrift">`:'<span class="hint">Der blev ikke fundet nogen underskrift på billedet. Prøv et billede med mørk skrift på lys baggrund.</span>';
+}
+/* Find den vinkel, hvor skriften står mest vandret: rækkerne bliver mest "samlede" (projektionsprofil) */
+function autoLevel(){
+  if(!sigBase)return; const sc=Math.min(1,500/Math.max(sigBase.width,sigBase.height)), w=Math.max(1,Math.round(sigBase.width*sc)), h=Math.max(1,Math.round(sigBase.height*sc));
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.drawImage(sigBase,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data, P=[]; for(let y=0;y<h;y++)for(let i=0;i<w;i++)if(d[(y*w+i)*4+3]>80)P.push(i-w/2,y-h/2);
+  if(P.length<20){toast('Der er for lidt skrift på billedet til at rette det op.');return}
+  const score=deg=>{const r=(sigTurn*90+deg)*Math.PI/180, s=Math.sin(r), co=Math.cos(r), bins=new Map();
+    for(let k=0;k<P.length;k+=2){const b=Math.round(P[k]*s+P[k+1]*co);bins.set(b,(bins.get(b)||0)+1)} let t=0; bins.forEach(n=>t+=n*n); return t};
+  let best=0, bs=-1; for(let a=-30;a<=30;a+=1){const v=score(a);if(v>bs){bs=v;best=a}}
+  for(let a=best-1;a<=best+1;a+=0.25){const v=score(a);if(v>bs){bs=v;best=a}}
+  $('sigRot').value=-best; buildSigImg(); toast(Math.abs(best)<0.3?'Underskriften står allerede lige.':'Rettet '+fmtNum(Math.abs(best),1)+'° op. Justér selv med skyderen, hvis det ikke er helt rigtigt.');
+}
+$('sigRot').addEventListener('input',buildSigImg);
+$('sigAuto').onclick=autoLevel;
+$('sigRotL').onclick=()=>{sigTurn=(sigTurn+3)%4;buildSigImg()};
+$('sigRotR').onclick=()=>{sigTurn=(sigTurn+1)%4;buildSigImg()};
+['sigStdW','sigStdH'].forEach(id=>{$(id).addEventListener('keydown',e=>e.stopPropagation());$(id).addEventListener('change',()=>{const w=num($('sigStdW').value),h=num($('sigStdH').value);
+  if(w>0&&h>0&&w<=1000&&h<=1000)setSigStd({w,h});else{const d=sigStd();$('sigStdW').value=fmtNum(d.w,1);$('sigStdH').value=fmtNum(d.h,1)}})});
+
+/* Valgt underskrift eller symbol: størrelse i mm og drejning */
+function selImg(){const a=selId&&S.annots.find(x=>x.id===selId);return a&&(a.type==='sign'||a.type==='symbol')?a:null}
+function setSigSize(which){
+  const a=selImg(); if(!a)return; const v=num($(which==='w'?'pSigW':'pSigH').value);
+  if(!(v>0)){updProps();return} const r=a.w/a.h, cx=a.x+a.w/2, cy=a.y+a.h/2; pushHist();
+  if(which==='w'){a.w=v*MM;a.h=a.w/r}else{a.h=v*MM;a.w=a.h*r} a.x=cx-a.w/2; a.y=cy-a.h/2; commit();
+}
+function setSigRot(v){const a=selImg(); if(!a||!isFinite(v)){updProps();return} v=((v%360)+540)%360-180; pushHist(); if(Math.abs(v)<0.05)delete a.rot; else a.rot=+(-v).toFixed(2); commit()}
+[['pSigW',()=>setSigSize('w')],['pSigH',()=>setSigSize('h')],['pSigRot',()=>setSigRot(num($('pSigRot').value))]].forEach(([id,f])=>{
+  $(id).addEventListener('change',f); $(id).addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();f();e.target.select()}})});
+$('pSigRotL').onclick=()=>{const a=selImg();if(a)setSigRot(-(+a.rot||0)+90)};
+$('pSigRotR').onclick=()=>{const a=selImg();if(a)setSigRot(-(+a.rot||0)-90)};
+$('pSigStd').onclick=()=>{const a=selImg();if(!a)return;const w=+(a.w/MM).toFixed(1),h=+(a.h/MM).toFixed(1);setSigStd({w,h});toast('Nye underskrifter placeres nu inden for '+fmtNum(w,1)+' × '+fmtNum(h,1)+' mm.')};
+
 $('sigUse').onclick=async()=>{
   const sg=sigMode==='draw'?inkToSig():sigMode==='type'?await typedToSig():sigImg;
   if(!sg){toast(sigMode==='draw'?'Tegn din underskrift først.':sigMode==='type'?'Skriv dit navn først.':'Vælg et billede af din underskrift først.');return}
@@ -1534,19 +1596,22 @@ $('sigUse').onclick=async()=>{
 };
 $('sigCancel').onclick=()=>$('sigBox').hidden=true;
 function useSig(sg){$('sigBox').hidden=true;setTool('sign');pendingSig=Object.assign({},sg,{withDate:$('sigDate').checked});updProps()}
-function sigWidth(p){return Math.min(160,sizes[p.n-1].w*0.35)}
+function sigStd(){let v=null;try{v=JSON.parse(localStorage.getItem('bladr:sigSize')||'null')}catch{}return v&&v.w>0&&v.h>0?v:{w:55,h:20}}
+function setSigStd(v){try{localStorage.setItem('bladr:sigSize',JSON.stringify(v))}catch{}}
+/* Bredde (pt) så underskriften fylder mest muligt inden for standardstørrelsen */
+function sigWidth(p,sg){const d=sigStd(), r=(sg||pendingSig||{ratio:3}).ratio||3; return Math.min(d.w*MM, d.h*MM*r, sizes[p.n-1].w*0.9)}
 function placeSig(p,pt){
-  const sg=pendingSig, w=sigWidth(p), h=w/sg.ratio, a=sigAnn(sg,pt.x-w/2,pt.y-h/2,w), withDate=sg.withDate;
+  const sg=pendingSig, w=sigWidth(p,sg), h=w/sg.ratio, a=sigAnn(sg,pt.x-w/2,pt.y-h/2,w), withDate=sg.withDate;
   pendingSig=null; ghost=null; setTool('select');
   addAnnot(a,p.n-1,true);
   if(withDate){const dt=new Date().toLocaleDateString('da-DK',{day:'2-digit',month:'2-digit',year:'numeric'});
     S.annots.push(meta({id:uid(),layer:S.active,page:p.n-1,type:'text',x:a.x,y:a.y+a.h+1,text:dt,size:10,color:'#111111',width:1,dash:'none',fill:'none'}));commit()}
-  autoPanel(); toast('Underskrift indsat. Træk i hjørnet for at ændre størrelsen.');
+  autoPanel(); toast('Underskrift indsat. Træk i hjørnet, eller ret størrelse og drejning i panelet.');
 }
 function ghostSvg(p){
   if(ghost&&ghost.p===p&&tool==='symbol'&&pendingSym){const {w,h}=symSize(pendingSym);return `<image href="${pendingSym.src}" x="${ghost.pt.x-w/2}" y="${ghost.pt.y-h/2}" width="${w}" height="${h}" opacity="0.55"/>`}
   if(ghost&&ghost.p===p&&tool==='stamp'&&!selId)return '<g opacity="0.5">'+C.primsToSvg(C.prims(makeStamp(ghost.pt.x,ghost.pt.y),{}))+'</g>';
-  if(!ghost||ghost.p!==p||!pendingSig)return ''; const w=sigWidth(p), h=w/pendingSig.ratio;
+  if(!ghost||ghost.p!==p||!pendingSig)return ''; const w=sigWidth(p,pendingSig), h=w/pendingSig.ratio;
   return '<g opacity="0.55">'+C.primsToSvg(C.prims(sigAnn(pendingSig,ghost.pt.x-w/2,ghost.pt.y-h/2,w),{}))+'</g>';
 }
 $('btnSign').onclick=openSig;

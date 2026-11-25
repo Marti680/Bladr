@@ -216,7 +216,8 @@ function bbox(a){
   if(a.type==='line'||a.type==='measure') return {x:Math.min(a.x1,a.x2), y:Math.min(a.y1,a.y2), w:Math.abs(a.x2-a.x1), h:Math.abs(a.y2-a.y1)};
   if(a.type==='rect') return {x:a.x,y:a.y,w:a.w,h:a.h};
   if(a.type==='circle') return {x:a.cx-a.r,y:a.cy-a.r,w:2*a.r,h:2*a.r};
-  if(a.type==='sign'||a.type==='symbol') return {x:a.x,y:a.y,w:a.w,h:a.h};
+  if(a.type==='sign'||a.type==='symbol'){ const r=(+a.rot||0)*Math.PI/180; if(!r) return {x:a.x,y:a.y,w:a.w,h:a.h};
+    const c=Math.abs(Math.cos(r)), s=Math.abs(Math.sin(r)), W=a.w*c+a.h*s, H=a.w*s+a.h*c; return {x:a.x+a.w/2-W/2, y:a.y+a.h/2-H/2, w:W, h:H}; }
   if(a.type==='stamp'){ const b=stampBox(a); return {x:b.x,y:b.y,w:b.w,h:b.h}; }
   if(a.type==='count'){ const r=(a.size||9)/2*1.3; return {x:a.x-r,y:a.y-r,w:2*r,h:2*r}; }
   if(a.type==='poly'||a.type==='area'||a.type==='angle'){ const p=a.pts||[0,0]; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let i=0;i<p.length;i+=2){x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1]);} return {x:x0,y:y0,w:x1-x0,h:y1-y0}; }
@@ -297,9 +298,11 @@ function prims(a, ctx){
     if(a.sub) out.push({k:'text', x:b.x+(b.w-b.sw)/2, y:b.y+b.pad+s*1.05+b.ss*1.15, str:a.sub, size:b.ss, color:col});
   }
   else if(a.type === 'sign' || a.type === 'symbol'){
-    if(a.src) out.push({k:'image', x:a.x, y:a.y, w:a.w, h:a.h, src:a.src});
+    const rot = (+a.rot||0)*Math.PI/180, cx = a.x+a.w/2, cy = a.y+a.h/2, rc = Math.cos(rot), rs = Math.sin(rot);
+    const RP = (x,y) => rot ? [cx+(x-cx)*rc-(y-cy)*rs, cy+(x-cx)*rs+(y-cy)*rc] : [x,y];
+    if(a.src) out.push({k:'image', x:a.x, y:a.y, w:a.w, h:a.h, src:a.src, rot});
     else if(a.ink){ const lw = Math.max(0.3, (a.lw||0.03)*a.h);
-      a.ink.forEach(pth => { const P=[]; for(let i=0;i<pth.length;i+=2) P.push([a.x+pth[i]*a.w, a.y+pth[i+1]*a.h]);
+      a.ink.forEach(pth => { const P=[]; for(let i=0;i<pth.length;i+=2) P.push(RP(a.x+pth[i]*a.w, a.y+pth[i+1]*a.h));
         if(P.length) out.push({k:'path', ops:smoothOps(P), stroke:col||'#111111', fill:null, width:lw, dash:null, cap:1}); }); }
   }
   else if(a.type === 'text'){
@@ -324,7 +327,7 @@ function opsToD(ops){ return ops.map(o => o[0] + (o.length>1 ? o.slice(1).map(r2
 function escX(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function primsToSvg(ps){
   return ps.map(p => {
-    if(p.k === 'image') return `<image href="${p.src}" x="${r2(p.x)}" y="${r2(p.y)}" width="${r2(p.w)}" height="${r2(p.h)}" preserveAspectRatio="none"/>`;
+    if(p.k === 'image') return `<image href="${p.src}" x="${r2(p.x)}" y="${r2(p.y)}" width="${r2(p.w)}" height="${r2(p.h)}" preserveAspectRatio="none"${p.rot ? ` transform="rotate(${r2(p.rot*180/Math.PI)} ${r2(p.x+p.w/2)} ${r2(p.y+p.h/2)})"` : ''}/>`;
     if(p.k === 'text') return `<text x="${r2(p.x)}" y="${r2(p.y)}"${p.bold?' font-weight="bold"':''}${p.rot?` transform="rotate(${r2(p.rot*180/Math.PI)} ${r2(p.x)} ${r2(p.y)})"`:''} font-size="${p.size}" fill="${p.color}" font-family="Helvetica, Arial, sans-serif" xml:space="preserve">${escX(p.str)}</text>`;
     return `<path d="${opsToD(p.ops)}"${p.evenOdd?' fill-rule="evenodd"':''} fill="${p.fill||'none'}"${p.op&&p.op<1?` fill-opacity="${p.op}"`:''} stroke="${p.stroke||'none'}"${p.stroke?` stroke-width="${p.width}" stroke-linejoin="round" stroke-linecap="${p.cap?'round':'butt'}"${p.dash?` stroke-dasharray="${p.dash.map(r2).join(' ')}"`:''}`:''}/>`;
   }).join('');
@@ -377,7 +380,8 @@ async function buildPdf(PDFLib, bytes, opts){
   /* tegneoperatorer for primitiver; R giver navnene på skrift, gennemsigtighed og billeder */
   const primOps = (p, R, ops) => {
     if(p.k === 'image'){
-      ops.push(L.pushGraphicsState(), L.concatTransformationMatrix(p.w,0,0,-p.h,p.x,p.y+p.h), L.drawObject(R.img(p.src)), L.popGraphicsState());
+      const r = p.rot||0, c = Math.cos(r), s = Math.sin(r), cx = p.x+p.w/2, cy = p.y+p.h/2;
+      ops.push(L.pushGraphicsState(), L.concatTransformationMatrix(c*p.w, s*p.w, s*p.h, -c*p.h, cx-c*p.w/2-s*p.h/2, cy-s*p.w/2+c*p.h/2), L.drawObject(R.img(p.src)), L.popGraphicsState());
       return;
     }
     if(p.k === 'text'){
@@ -432,7 +436,8 @@ async function buildPdf(PDFLib, bytes, opts){
     let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const grow = (x,y,pad) => { x0=Math.min(x0,x-pad); x1=Math.max(x1,x+pad); y0=Math.min(y0,y-pad); y1=Math.max(y1,y+pad); };
     ps.forEach(p => {
       if(p.k === 'path'){ const pad = (p.stroke ? p.width/2 : 0) + 0.5; p.ops.forEach(o => { for(let k=1;k<o.length;k+=2) grow(o[k],o[k+1],pad); }); }
-      else if(p.k === 'image') { grow(p.x,p.y,0); grow(p.x+p.w,p.y+p.h,0); }
+      else if(p.k === 'image') { const r = p.rot||0, c = Math.cos(r), s = Math.sin(r), cx = p.x+p.w/2, cy = p.y+p.h/2;
+        [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([u,v]) => grow(cx+u*p.w/2*c-v*p.h/2*s, cy+u*p.w/2*s+v*p.h/2*c, 0)); }
       else { const w = measureFn(p.str, p.size, p.bold), c = Math.cos(p.rot||0), s = Math.sin(p.rot||0);
         [[0,-p.size],[w,-p.size],[w,p.size*0.3],[0,p.size*0.3]].forEach(([u,v]) => grow(p.x+u*c-v*s, p.y+u*s+v*c, 0.5)); }
     });
