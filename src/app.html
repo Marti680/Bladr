@@ -635,6 +635,13 @@ table.calc .ct{width:44px}
     <div class="row end"><button type="button" class="ghost" id="sigCancel">Annullér</button><button type="button" class="primary" id="sigUse">Placér underskrift</button></div>
   </div>
 </div>
+<div class="modal" id="saveBox" hidden>
+  <div class="card" role="dialog" aria-labelledby="saveTitle">
+    <h2 id="saveTitle">Gem ændringer?</h2>
+    <p id="saveMsg"></p>
+    <div class="row end" style="flex-wrap:wrap"><button type="button" class="ghost" id="saveCancel">Annullér</button><button type="button" class="ghost" id="saveNo">Luk uden at gemme</button><button type="button" class="primary" id="saveYes">Gem PDF …</button></div>
+  </div>
+</div>
 <div class="modal" id="imgBox" hidden>
   <div class="card" role="dialog" aria-labelledby="imgTitle">
     <h2 id="imgTitle">Hvad vil du med billedet?</h2>
@@ -819,6 +826,7 @@ async function openBuffer(buf,name,key,seed){
   S = saved&&saved.data ? Object.assign(freshState(),saved.data) : (seed||freshState());
   if(!S.layers.length) S.layers=freshState().layers;
   if(!S.layers.some(l=>l.id===S.active)) S.active=S.layers[0].id;
+  if(S.annots.some(a=>a.page>=doc.numPages))S.annots=S.annots.filter(a=>a.page<doc.numPages);
   undoStack=[];redoStack=[];{const t=tabs.find(x=>x.key===key);if(t&&t.undo){undoStack=t.undo;redoStack=t.redo||[];t.undo=t.redo=null}}updUndo();
   $('pageCount').textContent='/ '+doc.numPages;
   buildPages(); buildThumbs(); renderLayers(); updProps(); updScaleBtn();
@@ -952,12 +960,16 @@ function handlesOf(a){
 
 /* ---------- historik ---------- */
 function snap(){return JSON.stringify(S)}
-function pushHist(){undoStack.push(snap());if(undoStack.length>150)undoStack.shift();redoStack=[];updUndo()}
+function pushHist(){undoStack.push(snap());S.rev=(S.rev||0)+1;if(undoStack.length>150)undoStack.shift();redoStack=[];updUndo()}
 function restore(js){Object.assign(S,JSON.parse(js));if(selId&&!S.annots.some(a=>a.id===selId))selId=null;commit(false)}
 function undo(){if(!undoStack.length)return;finishEdit();redoStack.push(snap());restore(undoStack.pop());updUndo()}
 function redo(){if(!redoStack.length)return;undoStack.push(snap());restore(redoStack.pop());updUndo()}
 function updUndo(){$('btnUndo').disabled=!undoStack.length;$('btnRedo').disabled=!redoStack.length}
-function commit(){persist();renderAllAnn();renderLayers();updProps();updScaleBtn();renderList()}
+function commit(){persist();renderAllAnn();renderLayers();updProps();updScaleBtn();renderList();dirtyMark()}
+/* Ikke gemt: ændret siden sidste "Gem PDF" (S.rev tælles op ved hver rettelse, S.savedRev sættes ved gem) */
+const isDirty=st=>!!st&&(st.rev||0)!==(st.savedRev||0);
+function markDirty(){S.rev=(S.rev||0)+1;persist();dirtyMark()}
+function dirtyMark(){const t=tabs.find(x=>x.key===docKey);if(t){const d=docKey!=='sample'&&isDirty(S);if(t.dirty!==d){t.dirty=d;renderTabs()}}}
 
 /* ---------- værktøjer ---------- */
 const HINTS={extract:'Træk en ramme om tal eller en tabel. Du får sum, gennemsnit og antal og kan gemme tabellen som Excel.',angle:'Klik på det første ben, derefter i vinkelspidsen og til sidst på det andet ben.',hole:'Klik rundt om hullet. Klik på startpunktet, dobbeltklik eller Enter for at lukke det. Esc fortryder.',symbol:'Klik på tegningen for at sætte symbolet ind. Bliv ved med at klikke for flere. Esc afslutter.',poly:'Klik for hvert knæk. Dobbeltklik eller Enter afslutter, Backspace fjerner sidste punkt. Shift låser til 45°.',area:'Klik rundt om fladen. Klik på startpunktet, dobbeltklik eller Enter lukker den. Backspace fjerner sidste punkt.',count:'Klik på hvert element, der skal tælles. Klik på en markering igen for at fjerne den. Eller lad Bladr finde dem med Find lignende eller Tæl tekst.',stamp:'Vælg stempel herunder, og klik på siden, hvor det skal stå.',sign:'Klik på siden, hvor underskriften skal stå. Esc annullerer.',select:'Klik på en markering for at vælge den. Dobbeltklik for at redigere tekst og mål. Klik på papiret eller tryk Esc for at afslutte.',line:'Træk for at tegne. Shift låser til 45°.',arrow:'Træk fra start til spids. Shift låser til 45°.',rect:'Træk en ramme op.',circle:'Træk fra centrum og ud. Afstanden er radius.',text:'Klik hvor teksten skal stå. Klik på et eksisterende tekstfelt for at redigere det.',callout:'Træk fra punktet pilen skal pege på, hen til hvor teksten skal stå.',measure:'Træk mellem to punkter. Shift låser til 45°.',calibrate:'Træk mellem to punkter med kendt afstand.'};
@@ -2389,7 +2401,7 @@ $('btnExport').onclick=()=>{
   $('expGo').disabled=encrypted||!downloads;
   $('expBox').hidden=false;
 };
-$('expCancel').onclick=()=>$('expBox').hidden=true;
+$('expCancel').onclick=()=>{$('expBox').hidden=true;pendingClose=null};
 $('expForm').onsubmit=async e=>{
   e.preventDefault();
   const mode=document.querySelector('input[name="expMode"]:checked').value;
@@ -2416,7 +2428,8 @@ $('expForm').onsubmit=async e=>{
         if(err&&err.code==='rate_limited'){ await new Promise(r=>setTimeout(r,1500)); j--; continue }
         throw err }
     }
-    $('expBox').hidden=true; toast((jobs.length>1?jobs.length+' filer gemt':'PDF gemt')+(info.fields?` · ${info.fields} formularfelt${info.fields===1?'':'er'} låst`:''),4000);
+    S.savedRev=S.rev||0; persist(); dirtyMark(); $('expBox').hidden=true; if(pendingClose){const k=pendingClose;pendingClose=null;setTimeout(()=>closeTab(k,true),0)}
+    toast((jobs.length>1?jobs.length+' filer gemt':'PDF gemt')+(info.fields?` · ${info.fields} formularfelt${info.fields===1?'':'er'} låst`:''),4000);
   }catch(err){ $('expMsg').textContent='Eksporten fejlede: '+(err&&err.message?err.message:err); }
   $('expGo').disabled=false;
 };
@@ -2452,7 +2465,7 @@ $('annGo').onclick=async()=>{
     const rec=await tx('files','readonly',s=>s.get(key)), blob=new Blob([r.bytes],{type:'application/pdf'});
     if(rec){rec.blob=blob;rec.size=blob.size;await tx('files','readwrite',s=>s.put(rec))}
     $('annBar').hidden=true;
-    await openBuffer(r.bytes.buffer.slice(r.bytes.byteOffset,r.bytes.byteOffset+r.bytes.byteLength),name,key);
+    await openBuffer(r.bytes.buffer.slice(r.bytes.byteOffset,r.bytes.byteOffset+r.bytes.byteLength),name,key); markDirty();
     toast(r.items.length+' kommentar'+(r.items.length===1?'':'er')+' er nu markeringer i Bladr. Filen på din computer er ikke ændret.',5000);
   }catch(err){toast('Kommentarerne kunne ikke overtages: '+(err&&err.message||err),5000)}
   $('annGo').disabled=false;
@@ -2535,6 +2548,7 @@ async function replaceDocBytes(bytes,name,key){
   if(rec){rec.blob=blob;rec.size=blob.size;await tx('files','readwrite',st=>st.put(rec))}
   store.set('bladr:page:'+key,String(cur)); finishEdit(); cancelPoly();
   await openBuffer(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),name,key);
+  if(docKey===key)markDirty();
 }
 /* jobs: [{pi, get: async()=>({canvas,k})}] */
 async function runOcr(jobs,label){
@@ -2617,7 +2631,7 @@ async function imagesToPdf(files){
   const bytes=await pdf.save(), key=name+'|'+bytes.length+'|'+Date.now();
   await saveFile({key,name,size:bytes.length,opened:Date.now(),blob:new Blob([bytes],{type:'application/pdf'})});
   $('ocrProg').hidden=true;
-  await openBuffer(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),name,key);
+  await openBuffer(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),name,key); markDirty();
   /* små billeder (skærmbilleder) forstørres, så små skrifttyper læses bedre */
   runOcr(canv.map((o,pi)=>({pi,get:async()=>{const u=Math.max(o.c.width,o.c.height)<2200?Math.min(3,2600/Math.max(o.c.width,o.c.height)):1;
     if(u<=1.01)return {canvas:o.c,k:o.k}; const c=document.createElement('canvas'); c.width=Math.round(o.c.width*u); c.height=Math.round(o.c.height*u);
@@ -2745,6 +2759,7 @@ document.addEventListener('keydown',e=>{
   if(!$('cmpBox').hidden){if(e.key==='Escape')$('cmpBox').hidden=true;return}
   if(!$('symBox').hidden){if(e.key==='Escape')$('symCancel').click();return}
   if(!$('imgBox').hidden){if(e.key==='Escape')$('imgCancel').click();return}
+  if(!$('saveBox').hidden){if(e.key==='Escape')$('saveCancel').click();return}
   if(e.key==='Escape'&&typing(e)&&e.target.closest('#paneTool')){e.target.blur();goHome();return}
   if(typing(e))return;
   if(countPick&&e.key==='Escape'){e.preventDefault();countPick=false;renderCount();return}
@@ -2786,16 +2801,7 @@ addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').hidden=true;const fs=[...e.dataTransfer.files];if(!fs.length)return;const imgs=fs.filter(f=>f.type.startsWith('image/'));if(imgs.length&&!fs.some(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name))){askImage(imgs);return}openFiles(e.dataTransfer.files)});
 
 /* ---------- eksempel ---------- */
-function sampleState(){
-  const s=freshState(); s.layers=[{id:'l1',name:'Tilsyn',visible:true},{id:'l2',name:'Mål',visible:true}]; s.active='l1'; s.scales.all=100*RATIO_K;
-  s.annots=[
-    {id:'s1',layer:'l1',page:1,type:'rect',x:44,y:226,w:336,h:21,color:'#e03131',width:1.5,dash:'cloud',fill:'none'},
-    {id:'s2',layer:'l1',page:1,type:'text',x:410,y:160,text:'Kontrollér Isc igen\nved næste service',size:10,color:'#e03131',width:1,dash:'solid',fill:'white',leader:{x:384,y:236}},
-    {id:'s3',layer:'l2',page:1,type:'measure',x1:50,y1:360,x2:300,y2:360,color:'#1c7ed6',width:1,size:10,ends:'arrow',label:''},
-    {id:'s4',layer:'l2',page:1,type:'circle',cx:440,cy:430,r:42.52,color:'#1c7ed6',width:1.5,dash:'dash',fill:'none',showDim:true,dimKind:'d',size:10},
-  ];
-  return s;
-}
+function sampleState(){ return freshState(); }
 
 window.bladrOpenFiles=openFiles;
 /* ---------- faner: flere åbne PDF'er ----------
@@ -2813,7 +2819,7 @@ function addTab(key,name,after){
 }
 function tabOpened(key,name){
   if(!tabs.some(t=>t.key===key))addTab(key,name,tabs.some(t=>t.key===prevKey)?prevKey:null); else tabs.find(t=>t.key===key).name=name;
-  prevKey=key; renderTabs(); saveTabs(); try{bc&&bc.postMessage({t:'opened',key,name})}catch{}
+  prevKey=key; {const t=tabs.find(x=>x.key===key);if(t)t.dirty=isDirty(S)} renderTabs(); saveTabs(); try{bc&&bc.postMessage({t:'opened',key,name})}catch{}
 }
 let prevKey=null;
 const ICO_X='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', ICO_POP='<svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M10 3h11v11M21 3l-9 9"/></svg>';
@@ -2822,7 +2828,7 @@ function renderTabs(){
   tabs.forEach(t=>{
     const el=document.createElement('div'); el.className='dtab'; el.setAttribute('role','tab'); el.setAttribute('aria-selected',t.key===docKey); el.draggable=true; el.title=t.name+(canPop?'\nTræk fanen ud af vinduet for at åbne den i et nyt vindue':'');
     el.innerHTML=`<span class="tname"></span>${canPop?`<button type="button" class="tpop" title="Åbn i nyt vindue" aria-label="Åbn i nyt vindue">${ICO_POP}</button>`:''}<button type="button" class="tclose" title="Luk" aria-label="Luk ${esc(t.name)}">${ICO_X}</button>`;
-    el.querySelector('.tname').textContent=t.name.replace(/\.pdf$/i,'');
+    const dd=t.dirty&&t.key!=='sample'; el.querySelector('.tname').textContent=(dd?'● ':'')+t.name.replace(/\.pdf$/i,''); if(dd)el.title='Ikke gemt · '+el.title;
     el.onclick=e=>{if(e.target.closest('button'))return;switchTab(t.key)};
     el.onauxclick=e=>{if(e.button===1){e.preventDefault();closeTab(t.key)}};
     el.querySelector('.tclose').onclick=()=>closeTab(t.key);
@@ -2842,7 +2848,7 @@ function renderTabs(){
 }
 let dragTab=null;
 async function flushSave(){if(!docKey)return;clearTimeout(saveT);await tx('annots','readwrite',st=>st.put({key:docKey,data:JSON.parse(JSON.stringify(S))}))}
-function rememberTab(){const t=tabs.find(x=>x.key===docKey);if(t){t.undo=undoStack;t.redo=redoStack}if(docKey&&pages.length)store.set('bladr:page:'+docKey,String(cur))}
+function rememberTab(){const t=tabs.find(x=>x.key===docKey);if(t){t.undo=undoStack;t.redo=redoStack;t.dirty=isDirty(S)}if(docKey&&pages.length)store.set('bladr:page:'+docKey,String(cur))}
 async function loadKey(key){
   if(key==='sample'){await openBuffer(sampleBytes(),SAMPLE_NAME,'sample',sampleState());return true}
   const rec=await tx('files','readonly',st=>st.get(key)); if(!rec)return false;
@@ -2854,8 +2860,21 @@ async function switchTab(key){
   finishEdit(); cancelPoly(); rememberTab(); await flushSave();
   if(!await loadKey(key)){toast('Filen findes ikke længere i Bladr. Åbn den igen fra din computer.',4500);tabs=tabs.filter(t=>t.key!==key);renderTabs();saveTabs()}
 }
-async function closeTab(key){
+let pendingClose=null;
+function askSave(name){return new Promise(res=>{
+  $('saveMsg').textContent='«'+name+'» har ændringer, der ikke er gemt som PDF. Vil du gemme dem, før du lukker? Lukker du uden at gemme, ligger markeringerne stadig i Bladr under Filer, men de er ikke i en PDF-fil.';
+  $('saveBox').hidden=false; const done=v=>{$('saveBox').hidden=true;res(v)};
+  $('saveYes').onclick=()=>done('save'); $('saveNo').onclick=()=>done('discard'); $('saveCancel').onclick=()=>done('cancel'); setTimeout(()=>$('saveYes').focus(),0);
+})}
+async function closeTab(key,force){
   const i=tabs.findIndex(t=>t.key===key); if(i<0)return;
+  if(!force){
+    let st=null; if(key===docKey){finishEdit();st=S}else{try{st=(await tx('annots','readonly',x=>x.get(key))||{}).data}catch{}}
+    if(key!=='sample'&&isDirty(st)){
+      const v=await askSave(tabs[i].name); if(v==='cancel')return;
+      if(v==='save'){ if(key!==docKey){await switchTab(key);if(docKey!==key)return} pendingClose=key; $('btnExport').click(); return }
+    }
+  }
   if(key===docKey){
     if(OCR.busy){toast('Vent, til tekstgenkendelsen er færdig, eller tryk Afbryd først.');return}
     finishEdit(); cancelPoly(); await flushSave();
@@ -2864,12 +2883,15 @@ async function closeTab(key){
   } else tabs.splice(i,1);
   renderTabs(); saveTabs();
 }
+function showEmpty(){
+  viewer.innerHTML='<div class="emptydoc"><div><p>Ingen PDF er åben.</p><button type="button" class="primary" id="emptyOpen">Åbn PDF eller billede</button><p class="pnote">Eller vælg en af dine seneste filer under Filer.</p></div></div>';
+  $('emptyOpen').onclick=()=>$('fileIn').click();
+}
 function closeDoc(){
   gen++; finishEdit(); if(loadingTask){try{loadingTask.destroy()}catch{}} if(doc){try{doc.destroy()}catch{}}
   doc=null;pages=[];sizes=[];pageTexts=null;textCache={};vecCache={};selId=null;docKey=null;docName='';prevKey=null;origBytes=null;
   S=freshState(); undoStack=[];redoStack=[];updUndo();
-  viewer.innerHTML='<div class="emptydoc"><div><p>Ingen PDF er åben.</p><button type="button" class="primary" id="emptyOpen">Åbn PDF eller billede</button><p class="pnote">Eller vælg en af dine seneste filer under Filer.</p></div></div>';
-  $('emptyOpen').onclick=()=>$('fileIn').click();
+  showEmpty();
   $('thumbs').innerHTML=''; $('docName').textContent='Intet dokument'; $('docName').title=''; document.title='Bladr'; $('pageCount').textContent='/ 0'; $('pageIn').value='';
   $('annBar').hidden=true; $('ocrBar').hidden=true; renderLayers(); updProps(); renderTabs(); saveTabs();
 }
@@ -2880,6 +2902,8 @@ async function popOut(key){
   if(!w){toast('Det nye vindue blev blokeret.');return}
   closeTab(key);
 }
+/* Luk vinduet: browseren spørger, hvis noget ikke er gemt som PDF */
+window.addEventListener('beforeunload',e=>{if(isDirty(S)&&docKey&&docKey!=='sample'||tabs.some(t=>t.key!==docKey&&t.key!=='sample'&&t.dirty)){e.preventDefault();e.returnValue=''}});
 /* Advarsel, hvis samme fil er åben i et andet Bladr-vindue */
 let bc=null; try{bc=new BroadcastChannel('bladr')}catch{}
 if(bc)bc.onmessage=e=>{const m=e.data||{};if(m.t==='opened'&&m.key===docKey&&m.key!=='sample')toast('«'+(m.name||'Filen')+'» er også åben i et andet Bladr-vindue. Ret kun ét sted ad gangen, ellers kan ændringer gå tabt.',6000)};
@@ -2897,8 +2921,9 @@ if(bc)bc.onmessage=e=>{const m=e.data||{};if(m.t==='opened'&&m.key===docKey&&m.k
     tabs=saved.tabs.filter(t=>t.key==='sample'||all.some(f=>f.key===t.key)); renderTabs();
     const act=tabs.find(t=>t.key===saved.active)||tabs[0]; if(act&&await loadKey(act.key))return;
   }
-  if(all.length){const f=all[0];openBuffer(await f.blob.arrayBuffer(),f.name,f.key)}
-  else openBuffer(sampleBytes(),SAMPLE_NAME,'sample',sampleState());
+  /* Ellers en tom side. Eksemplet vises kun allerførste gang (ingen filer endnu). */
+  if(!all.length&&!store.get('bladr:welcomed')){store.set('bladr:welcomed','1');openBuffer(sampleBytes(),SAMPLE_NAME,'sample',sampleState());return}
+  store.set('bladr:welcomed','1'); if(!doc&&!loadingTask)showEmpty();
 })();
 })();
 </script>

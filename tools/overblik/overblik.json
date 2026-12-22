@@ -1,5 +1,5 @@
 {
- "opdateret": "25.11.2026",
+ "opdateret": "22.12.2026",
  "funktioner": [
   [
    "Læsning og navigation",
@@ -10,7 +10,9 @@
     "Miniaturer af siderne",
     "Zoom (+/−, Ctrl+hjul), tilpas bredde, hel side og rotation af visningen",
     "Åbner adgangskodebeskyttede PDF'er",
-    "Flere PDF'er åbne på én gang i faner: skift, luk, flyt rundt og træk en fane ud i sit eget vindue (installeret app); side, zoom og fortryd huskes pr. fane"
+    "Flere PDF'er åbne på én gang i faner: skift, luk, flyt rundt og træk en fane ud i sit eget vindue (installeret app); side, zoom og fortryd huskes pr. fane",
+    "Starter med en tom side, medmindre en PDF åbnes direkte; eksemplet vises kun første gang",
+    "Spørger om du vil gemme som PDF, når du lukker en fane eller vinduet med ændringer, der ikke er gemt (● på fanen)"
    ]
   ],
   [

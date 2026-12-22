@@ -1,5 +1,5 @@
 /* Bladr service worker: gør appen tilgængelig offline og giver besked om nye versioner. */
-const VERSION = '2026.11.25-1040';
+const VERSION = '2026.12.22-1937';
 const CACHE = 'bladr-' + VERSION;
 /* Tekstgenkendelsen (ca. 9 MB) hentes først, når den bruges, og gemmes i sin egen cache, så den overlever versionsskift.
    Skift navnet, hvis filerne i vendor/tesseract/ udskiftes. */
